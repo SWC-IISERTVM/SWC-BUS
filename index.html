@@ -56,12 +56,28 @@
       <label class="fld"><span>BUS</span>
         <select id="fService" required></select>
       </label>
-      <label class="fld"><span>FULL NAME</span>
-        <input id="fName" required maxlength="60" placeholder="e.g. John Doe" />
-      </label>
-      <label class="fld"><span>PHONE</span>
-        <input id="fPhone" required inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="10-digit mobile" />
-      </label>
+      <div id="privModeWrap" class="priv-box hidden">
+        <div class="priv-head">
+          <span class="pill CONFIRMED">PRIVILEGED</span>
+          <span id="privLimitsInfo" class="mono"></span>
+        </div>
+        <div class="priv-tabs">
+          <button type="button" id="modeSelfBtn" class="mini-btn solid">My seat (1)</button>
+          <button type="button" id="modeMultiBtn" class="mini-btn">Multiple / for others</button>
+        </div>
+      </div>
+      <div id="singlePassengerFields">
+        <label class="fld"><span>FULL NAME</span>
+          <input id="fName" required maxlength="60" placeholder="e.g. John Doe" />
+        </label>
+        <label class="fld"><span>PHONE</span>
+          <input id="fPhone" required inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="10-digit mobile" />
+        </label>
+      </div>
+      <div id="multiPassengerFields" class="hidden">
+        <div id="attendeeList" class="attendee-list"></div>
+        <button type="button" id="addAttendeeBtn" class="mini-btn" style="margin:6px 0 10px">+ Add passenger</button>
+      </div>
       <label class="fld"><span>IISER EMAIL · LOCKED TO GOOGLE LOGIN 🔒</span>
         <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" onfocus="this.blur()" />
       </label>
@@ -79,6 +95,42 @@
     <h2 class="sec-t">My bookings</h2>
     <p id="myAuthHint" class="hint">🔒 Sign in with Google above to see / cancel your bookings. Email lookup is disabled — bookings load only from your signed-in ID.</p>
     <div id="myList" class="my-list"><p class="hint">Not signed in.</p></div>
+  </section>
+
+  <!-- admin (visible to Main Administrator only) -->
+  <div id="adminPerf" class="perf hidden" aria-hidden="true"></div>
+  <section id="adminSec" class="hidden">
+    <h2 class="sec-t">Admin · Privileged accounts</h2>
+    <p class="hint">Grant or revoke multi-ticket / on-behalf-of-others booking permissions and configure ticket limits.</p>
+    <form id="adminPrivForm">
+      <label class="fld"><span>USER IISER EMAIL</span>
+        <input id="admEmail" type="email" required placeholder="user@iisertvm.ac.in" />
+      </label>
+      <div class="two">
+        <label class="fld"><span>MAX TICKETS / BOOKING</span>
+          <input id="admMaxBook" type="number" min="1" max="50" value="5" required />
+        </label>
+        <label class="fld"><span>MAX TICKETS / BUS (0 = bus cap)</span>
+          <input id="admMaxBus" type="number" min="0" max="200" value="10" required />
+        </label>
+      </div>
+      <label class="fld"><span>NOTES (optional)</span>
+        <input id="admNotes" maxlength="160" placeholder="e.g. Event coordinator / Faculty escort" />
+      </label>
+      <div id="adminFormMsg" class="form-msg"></div>
+      <button class="book-btn" type="submit" id="admSaveBtn">SAVE PRIVILEGED ACCOUNT</button>
+    </form>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+      <strong class="mono" style="font-size:11px;letter-spacing:1.5px">PRIVILEGED ACCOUNTS</strong>
+      <button type="button" id="admRefreshBtn" class="mini-btn">Refresh</button>
+    </div>
+    <div id="admAccountsList" class="my-list"><p class="hint">Loading…</p></div>
+
+    <div style="margin-top:18px">
+      <strong class="mono" style="font-size:11px;letter-spacing:1.5px">PRIVILEGED BOOKINGS</strong>
+      <div id="admBookingsList" class="my-list"><p class="hint">Loading…</p></div>
+    </div>
   </section>
 </main>
 
