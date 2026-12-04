@@ -316,6 +316,7 @@
       if(bulk) bulk.classList.add("hidden");
       $("fName").required=true; $("fPhone").required=true;
       if($("bulkContact1")) $("bulkContact1").required=false;
+      if($("bulkContactEmail")) $("bulkContactEmail").required=false;
       $("bookBtn").textContent="BOOK SEAT →";
       return;
     }
@@ -336,6 +337,7 @@
     $("fName").required=(privMode==="self");
     $("fPhone").required=(privMode==="self");
     if($("bulkContact1")) $("bulkContact1").required=(privMode==="bulk");
+    if($("bulkContactEmail")) $("bulkContactEmail").required=(privMode==="bulk");
 
     if(privMode==="multi"){
       renderAttendees();
@@ -468,13 +470,14 @@
       const groupLabel=$("bulkGroup").value.trim() || "Admin Group";
       const contact1=$("bulkContact1").value.trim();
       const contact2=$("bulkContact2").value.trim();
+      const contactEmail=$("bulkContactEmail")?$("bulkContactEmail").value.trim().toLowerCase():"";
       const allowPlaceholders=$("bulkPlaceholders").checked;
       const passengers=bulkRows.slice(0,seatCount).map(r=>({name:String(r.name||"").trim(), rollNo:String(r.rollNo||"").trim()}));
       $("bookBtn").disabled=true; $("bookBtn").textContent="BOOKING…";
       try{
         const j=await apiPost({
           action:"admin_bulk_book", serviceId, serviceDate:svc.serviceDate,
-          seatCount, groupLabel, contact1, contact2, allowPlaceholders, passengers,
+          seatCount, groupLabel, contact1, contact2, contactEmail, allowPlaceholders, passengers,
           email, idToken:user.idToken
         });
         if(!j.ok) throw new Error(j.error);
@@ -488,7 +491,7 @@
         }).join("");
         msg.className="form-msg ok"; msg.textContent=j.message;
         showModal("Bulk seats booked ✅",
-          `Group: <b>${esc(j.groupLabel)}</b> · Ref: <b>${esc(j.bookingRef)}</b><br>Contacts: <b>${esc(j.contacts)}</b><br><br>${listHtml}<br>Summary mail sent to <b>${esc(email)}</b>.`,
+          `Group: <b>${esc(j.groupLabel)}</b> · Ref: <b>${esc(j.bookingRef)}</b><br>Contacts: <b>${esc(j.contacts)}</b>${j.contactEmail?" · <b>"+esc(j.contactEmail)+"</b>":""}<br><br>${listHtml}<br>Confirmation mail sent to <b>${esc(j.contactEmail||email)}</b>.`,
           slipText);
         bulkRows=Array.from({length:5},()=>({name:"",rollNo:""}));
         if($("bulkPaste")) $("bulkPaste").value="";
@@ -563,15 +566,13 @@
       containerEl.innerHTML=`<p class="hint">No bookings found.</p>`;
       return;
     }
-    if(!allowAdminGroupTools){
+    const hasGroups=list.some(b=>!!b.bookingRef);
+    if(!allowAdminGroupTools && !hasGroups){
       containerEl.innerHTML=list.map(b=>{
         const nm=b.serviceName||b.day||"";
         const dep=b.departure||b.serviceDate||"";
-        const privLine=(b.bookingType==="PRIVILEGED")
-          ? `<br><span class="id">Passenger: ${esc(b.name)}${b.holderEmail?" ("+esc(b.holderEmail)+")":""}${b.bookingRef?" · Ref "+esc(b.bookingRef):""}</span>`
-          : "";
         return `<div class="ticket-row">
-        <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span>${privLine}</div>
+        <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span></div>
         <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
         ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
       </div>`;}).join("");
@@ -591,6 +592,7 @@
             serviceDate:b.serviceDate||"",
             departure:b.departure||b.serviceDate||"",
             bookedBy:b.bookedBy||"",
+            contactEmail:b.contactEmail||"",
             contacts:b.holderPhone||b.phone||"",
             tickets:[]
           };
@@ -637,12 +639,12 @@
         <div class="group-head">
           <div>
             <strong>${title} · ${esc(g.departure||g.serviceDate)}</strong><br>
-            <span class="id">Ref ${esc(g.bookingRef)} · ${summary}${g.contacts?" · Contact: "+esc(g.contacts):""}${g.bookedBy?" · By: "+esc(g.bookedBy):""}</span>
+            <span class="id">Ref ${esc(g.bookingRef)} · ${summary}${g.contacts?" · Contact: "+esc(g.contacts):""}${g.contactEmail?" ("+esc(g.contactEmail)+")":""}${g.bookedBy?" · By: "+esc(g.bookedBy):""}</span>
           </div>
           <span class="pill ${activeC?"CONFIRMED":"CANCELLED"}">${activeC?summary:"CANCELLED"}</span>
         </div>
         <div class="group-actions">
-          ${activeC?`<button type="button" class="mini-btn grp-edit" data-idx="${idx}">Edit Roster</button>`:""}
+          ${(allowAdminGroupTools && activeC)?`<button type="button" class="mini-btn grp-edit" data-idx="${idx}">Edit Roster</button>`:""}
           <button type="button" class="mini-btn grp-copy" data-idx="${idx}">Copy WhatsApp</button>
           <button type="button" class="mini-btn grp-toggle" data-idx="${idx}">Passengers (${g.tickets.length})</button>
           ${activeC?`<button type="button" class="cancel grp-cancel" data-ref="${escAttr(g.bookingRef)}">Cancel Group</button>`:""}
@@ -674,10 +676,12 @@
         const ref=btn.dataset.ref;
         if(!confirm("Cancel ALL active seats in "+ref+"? Seats will be released to the waitlist.")) return;
         try{
-          const j=await apiPost({action:"admin_cancel_group",bookingRef:ref,email:user.email.toLowerCase(),idToken:user.idToken});
+          const j=await apiPost({action:"cancel_group",bookingRef:ref,email:user.email.toLowerCase(),idToken:user.idToken});
           if(!j.ok) throw new Error(j.error);
           toast(j.message,"ok");
-          loadServices(); loadMy(); loadAdminData();
+          showModal("Group cancelled",esc(j.message)+"<br><br>Confirmation mail sent by <b>SWC.IISER.TVM</b>.");
+          loadServices(); loadMy();
+          if(account.isAdmin) loadAdminData();
         }catch(err){ toast(err.message,"err"); }
       });
     });
@@ -691,6 +695,7 @@
     const cParts=String(g.contacts||"").split("/").map(s=>s.trim());
     $("rosterContact1Input").value=cParts[0]||"";
     $("rosterContact2Input").value=cParts[1]||"";
+    if($("rosterContactEmailInput")) $("rosterContactEmailInput").value=g.contactEmail||"";
     $("rosterPasteInput").value="";
     $("rosterMsg").className="form-msg"; $("rosterMsg").textContent="";
     const activeTickets=g.tickets.filter(t=>t.status==="CONFIRMED"||t.status==="WAITLIST");
@@ -736,6 +741,7 @@
         groupLabel:$("rosterGroupInput").value.trim(),
         contact1:$("rosterContact1Input").value.trim(),
         contact2:$("rosterContact2Input").value.trim(),
+        contactEmail:$("rosterContactEmailInput")?$("rosterContactEmailInput").value.trim().toLowerCase():"",
         updates,
         email:user.email.toLowerCase(),
         idToken:user.idToken

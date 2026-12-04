@@ -104,6 +104,9 @@
             <input id="bulkContact2" inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="Backup mobile" />
           </label>
         </div>
+        <label class="fld"><span>PRIMARY CONTACT EMAIL (@iisertvm.ac.in)</span>
+          <input id="bulkContactEmail" type="email" placeholder="coordinator@iisertvm.ac.in (receives mail & can cancel group)" />
+        </label>
         <label class="check-row">
           <input id="bulkPlaceholders" type="checkbox" checked />
           <span>Hold seats with placeholder names if blank (fill/edit names later)</span>
@@ -197,6 +200,9 @@
           <input id="rosterContact2Input" inputmode="tel" pattern="[0-9+\-\s]{8,15}" />
         </label>
       </div>
+      <label class="fld"><span>PRIMARY CONTACT EMAIL (@iisertvm.ac.in, optional)</span>
+        <input id="rosterContactEmailInput" type="email" placeholder="coordinator@iisertvm.ac.in" />
+      </label>
       <label class="fld"><span>PASTE FINAL LIST TO FILL ROWS (optional)</span>
         <textarea id="rosterPasteInput" rows="3" placeholder="Paste lines: Name - Roll No"></textarea>
       </label>
