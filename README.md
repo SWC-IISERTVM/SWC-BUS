@@ -1,8 +1,39 @@
-# SWC Bus Slip — IISER Thiruvananthapuram
+<div align="center">
 
-Shuttle bus booking portal for the **Student Welfare Council (SWC), IISER Thiruvananthapuram**, serving the weekend night bus (**Thampanoor Bus Stand → IISER TVM, 9:00 PM IST**) and special event shuttles.
+# 🚌 SWC Bus Slip — IISER Thiruvananthapuram
 
-Live portal: https://swc-iisertvm.github.io/SWC-BUS/
+Shuttle bus booking portal for the **Student Welfare Council (SWC), IISER Thiruvananthapuram** — weekend night bus (**Thampanoor Bus Stand → IISER TVM, 9:00 PM IST**) and special event shuttles.
+
+[![Live Portal](https://img.shields.io/badge/Live_Portal-GitHub_Pages-12784a?style=for-the-badge&logo=githubpages&logoColor=white)](https://swc-iisertvm.github.io/SWC-BUS/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-191712?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)
+[![Fonts: SIL OFL 1.1](https://img.shields.io/badge/Fonts-SIL_OFL_1.1-6d675c?style=for-the-badge)](https://fonts.google.com/)
+
+### Tech Stack
+
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=191712)
+![Google Sign-In](https://img.shields.io/badge/Google_Identity_Services-@iisertvm.ac.in-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Google Apps Script](https://img.shields.io/badge/Google_Apps_Script-Backend_API-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Google Sheets](https://img.shields.io/badge/Google_Sheets-Database-34A853?style=for-the-badge&logo=googlesheets&logoColor=white)
+![Gmail](https://img.shields.io/badge/GmailApp-Notifications-EA4335?style=for-the-badge&logo=gmail&logoColor=white)
+
+</div>
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    U["Student / Coordinator / Admin\n(@iisertvm.ac.in)"] --> FE["Static Frontend\n(HTML5 · CSS3 · Vanilla JS\non GitHub Pages)"]
+    U --> GIS["Google Identity Services\n(OAuth2 ID Token)"]
+    GIS -->|Signed idToken| FE
+    FE -->|GET / POST JSON| GAS["Google Apps Script\n(Code.gs · LockService)"]
+    GAS -->|Verify Token| OAUTH["Google tokeninfo\n(@iisertvm.ac.in check)"]
+    GAS --> GS["Google Sheets\n(Bookings · ServiceControl ·\nSpecialServices · PrivilegedAccounts ·\nAdminAuditLog · Trip-*)"]
+    GAS --> MAIL["GmailApp\n(Confirmations · Waitlist ·\nCancellations · Group Slips)"]
+```
 
 ---
 
@@ -25,7 +56,7 @@ Live portal: https://swc-iisertvm.github.io/SWC-BUS/
 
 ---
 
-## Tech Stack
+## Tech Stack Details
 
 | Layer | Technology |
 |---|---|
