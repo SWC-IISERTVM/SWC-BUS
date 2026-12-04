@@ -64,6 +64,7 @@
         <div class="priv-tabs">
           <button type="button" id="modeSelfBtn" class="mini-btn solid">My seat (1)</button>
           <button type="button" id="modeMultiBtn" class="mini-btn">Multiple / for others</button>
+          <button type="button" id="modeBulkBtn" class="mini-btn hidden">Bulk seats (N)</button>
         </div>
       </div>
       <div id="singlePassengerFields">
@@ -77,6 +78,44 @@
       <div id="multiPassengerFields" class="hidden">
         <div id="attendeeList" class="attendee-list"></div>
         <button type="button" id="addAttendeeBtn" class="mini-btn" style="margin:6px 0 10px">+ Add passenger</button>
+      </div>
+      <div id="adminBulkFields" class="hidden">
+        <div class="two">
+          <label class="fld"><span>NUMBER OF SEATS</span>
+            <input id="bulkCount" type="number" min="1" max="50" value="5" />
+          </label>
+          <label class="fld"><span>GROUP / COUNCIL LABEL</span>
+            <input id="bulkGroup" maxlength="60" placeholder="e.g. Sports Council" />
+          </label>
+        </div>
+        <div class="chip-row">
+          <span class="mono" style="font-size:10px;color:var(--mut)">QUICK SEATS:</span>
+          <button type="button" class="mini-btn chip-btn" data-seats="2">2</button>
+          <button type="button" class="mini-btn chip-btn" data-seats="5">5</button>
+          <button type="button" class="mini-btn chip-btn" data-seats="10">10</button>
+          <button type="button" class="mini-btn chip-btn" data-seats="15">15</button>
+          <button type="button" class="mini-btn chip-btn" data-seats="20">20</button>
+        </div>
+        <div class="two">
+          <label class="fld"><span>PRIMARY CONTACT 1</span>
+            <input id="bulkContact1" inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="Coordinator mobile" />
+          </label>
+          <label class="fld"><span>PRIMARY CONTACT 2 (optional)</span>
+            <input id="bulkContact2" inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="Backup mobile" />
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="bulkPlaceholders" type="checkbox" checked />
+          <span>Hold seats with placeholder names if blank (fill/edit names later)</span>
+        </label>
+        <label class="fld"><span>PASTE LIST FROM WHATSAPP / SHEETS (optional)</span>
+          <textarea id="bulkPaste" rows="3" placeholder="e.g.&#10;1. Aarav Menon - IMS23014&#10;2. Diya Nair, IMS22089"></textarea>
+        </label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <button type="button" id="bulkParseBtn" class="mini-btn">Parse list into rows</button>
+          <span id="bulkParseInfo" class="hint" style="margin:0"></span>
+        </div>
+        <div id="bulkRosterList" class="bulk-grid"></div>
       </div>
       <label class="fld"><span>IISER EMAIL · LOCKED TO GOOGLE LOGIN 🔒</span>
         <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" onfocus="this.blur()" />
@@ -138,7 +177,37 @@
   <div class="modal-card">
     <h3 id="modalTitle"></h3>
     <p id="modalBody"></p>
+    <button id="modalCopyBtn" type="button" class="mini-btn hidden" style="width:100%;margin-top:8px;border-color:var(--line)">📋 COPY FOR WHATSAPP</button>
     <button id="modalClose" class="book-btn">DONE</button>
+  </div>
+</div>
+<div id="rosterModal" class="modal hidden">
+  <div class="modal-card" style="max-height:88vh;overflow-y:auto;max-width:520px">
+    <h3 id="rosterModalTitle">Edit Group Roster</h3>
+    <form id="rosterEditForm">
+      <input type="hidden" id="rosterRefInput" />
+      <label class="fld"><span>GROUP / COUNCIL LABEL</span>
+        <input id="rosterGroupInput" maxlength="60" required />
+      </label>
+      <div class="two">
+        <label class="fld"><span>PRIMARY CONTACT 1</span>
+          <input id="rosterContact1Input" required inputmode="tel" pattern="[0-9+\-\s]{8,15}" />
+        </label>
+        <label class="fld"><span>PRIMARY CONTACT 2 (optional)</span>
+          <input id="rosterContact2Input" inputmode="tel" pattern="[0-9+\-\s]{8,15}" />
+        </label>
+      </div>
+      <label class="fld"><span>PASTE FINAL LIST TO FILL ROWS (optional)</span>
+        <textarea id="rosterPasteInput" rows="3" placeholder="Paste lines: Name - Roll No"></textarea>
+      </label>
+      <button type="button" id="rosterParseBtn" class="mini-btn" style="margin-bottom:8px">Parse into roster</button>
+      <div id="rosterRowsBox" class="bulk-grid"></div>
+      <div id="rosterMsg" class="form-msg"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button type="submit" id="rosterSaveBtn" class="book-btn">SAVE ROSTER</button>
+        <button type="button" id="rosterCancelBtn" class="mini-btn" style="border-color:var(--line)">Close</button>
+      </div>
+    </form>
   </div>
 </div>
 <div id="toasts"></div>

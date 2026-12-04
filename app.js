@@ -9,8 +9,11 @@
   let timer = null;
   let user = null;
   let account = { isAdmin: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
-  let privMultiMode = false;
+  let privMode = "self"; // "self" | "multi" | "bulk" (bulk = Admin only)
   let attendees = [{ name: "", phone: "", email: "", notes: "" }];
+  let bulkRows = Array.from({ length: 5 }, () => ({ name: "", rollNo: "" }));
+  let lastMyBookings = [];
+  let lastModalCopyText = "";
   try { user = JSON.parse(localStorage.getItem("swc_user") || "null"); } catch(e){ user=null; }
   // Drop restored sessions that are not IISER or whose Google token already expired
   try{
@@ -26,7 +29,14 @@
   const esc = (s)=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   const escAttr = (s)=>esc(s).replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   function toast(msg, type=""){ const t=document.createElement("div"); t.className="toast "+type; t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>t.remove(),4500); }
-  function showModal(title, body){ $("modalTitle").textContent=title; $("modalBody").innerHTML=body; $("modal").classList.remove("hidden"); }
+  function showModal(title, body, copyText){
+    $("modalTitle").textContent=title;
+    $("modalBody").innerHTML=body;
+    lastModalCopyText=copyText||"";
+    if($("modalCopyBtn")) $("modalCopyBtn").classList.toggle("hidden",!lastModalCopyText);
+    $("modal").classList.remove("hidden");
+  }
+  if($("modalCopyBtn")) $("modalCopyBtn").onclick=()=>{ if(lastModalCopyText) copyText(lastModalCopyText); };
   $("modalClose").onclick=()=>$("modal").classList.add("hidden");
   $("modal").addEventListener("click",(e)=>{ if(e.target.id==="modal") $("modal").classList.add("hidden"); });
 
@@ -196,7 +206,7 @@
       $("myAuthHint").textContent="Signed in as "+user.email+" — showing your bookings.";
     }else{
       account = { isAdmin: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
-      privMultiMode = false;
+      privMode = "self";
       $("fEmail").value="";
       $("authGate").classList.remove("hidden");
       $("myAuthHint").textContent="🔒 Sign in with Google above to see / cancel your bookings. Email lookup is disabled — bookings load only from your signed-in ID.";
@@ -208,7 +218,7 @@
   }
   $("logoutBtn").onclick=()=>{ user=null; try{localStorage.removeItem("swc_user");}catch(e){} try{google.accounts.id.disableAutoSelect();}catch(e){} paintUser(); };
 
-  /* privileged booking UI (hidden for normal users) */
+  /* privileged & admin bulk booking UI (bulk roster = Master Admin only) */
   async function loadAccountContext(){
     if(!user||!user.email||!user.idToken) return;
     try{
@@ -222,37 +232,118 @@
       paintPrivilegedUI();
       paintAdminUI();
       if(services.length) render();
+      if(lastMyBookings.length) renderMyBookings(lastMyBookings);
       if(account.isAdmin) loadAdminData();
     }catch(e){}
   }
-  function setPrivMode(multi){
-    privMultiMode=!!(multi && account.isPrivileged);
+  function setPrivMode(mode){
+    if(mode==="bulk" && !account.isAdmin) mode="self";
+    if(mode==="multi" && !account.isPrivileged) mode="self";
+    privMode=mode;
     paintPrivilegedUI();
   }
+  function parseBulkRosterText(txt){
+    const lines=String(txt||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    const parsed=[];
+    for(let line of lines){
+      line=line.replace(/^(?:#?\d+[.):\-]\s*|[-*•]\s+)/,"").trim();
+      if(!line) continue;
+      let name=line, rollNo="";
+      if(line.includes("\t")){
+        const parts=line.split("\t").map(s=>s.trim());
+        name=parts[0]||""; rollNo=parts[1]||"";
+      }else if(line.includes(",")){
+        const parts=line.split(",").map(s=>s.trim());
+        name=parts[0]||""; rollNo=parts.slice(1).join(" ").trim();
+      }else if(/\s[-–|]\s/.test(line)){
+        const parts=line.split(/\s[-–|]\s/).map(s=>s.trim());
+        name=parts[0]||""; rollNo=parts.slice(1).join(" ").trim();
+      }else{
+        const pm=line.match(/^(.+?)\s*\(([^()]{2,24})\)\s*$/);
+        if(pm){
+          name=pm[1].trim(); rollNo=pm[2].trim();
+        }else{
+          const tm=line.match(/^(.+?)\s+([A-Za-z]{1,8}\d{2,}[A-Za-z0-9-]*|\d{4,})$/);
+          if(tm){ name=tm[1].trim(); rollNo=tm[2].trim(); }
+        }
+      }
+      if(name) parsed.push({name:name.slice(0,60), rollNo:rollNo.slice(0,32)});
+    }
+    return parsed;
+  }
+  function syncBulkRosterFromDom(){
+    const box=$("bulkRosterList");
+    if(!box) return;
+    const rows=box.querySelectorAll(".bulk-row");
+    if(!rows.length) return;
+    bulkRows=Array.from(rows).map(r=>({
+      name:r.querySelector(".blk-name").value,
+      rollNo:r.querySelector(".blk-roll").value
+    }));
+  }
+  function resizeBulkRows(n){
+    const count=Math.max(1,Math.min(50,parseInt(n,10)||1));
+    syncBulkRosterFromDom();
+    while(bulkRows.length<count) bulkRows.push({name:"",rollNo:""});
+    if(bulkRows.length>count) bulkRows=bulkRows.slice(0,count);
+    if($("bulkCount")) $("bulkCount").value=String(count);
+    paintPrivilegedUI();
+  }
+  function renderBulkRoster(){
+    const box=$("bulkRosterList");
+    if(!box) return;
+    const count=Math.max(1,Math.min(50,parseInt($("bulkCount").value,10)||bulkRows.length||5));
+    while(bulkRows.length<count) bulkRows.push({name:"",rollNo:""});
+    if(bulkRows.length>count) bulkRows=bulkRows.slice(0,count);
+    const reqName=(privMode==="bulk" && !$("bulkPlaceholders").checked) ? "required" : "";
+    box.innerHTML=bulkRows.map((r,i)=>`<div class="bulk-row" data-idx="${i}">
+      <span class="bulk-num">#${i+1}</span>
+      <input class="blk-name" ${reqName} maxlength="60" placeholder="Passenger name" value="${escAttr(r.name)}" />
+      <input class="blk-roll" maxlength="32" placeholder="Roll No" value="${escAttr(r.rollNo)}" />
+    </div>`).join("");
+  }
   function paintPrivilegedUI(){
-    const wrap=$("privModeWrap"), single=$("singlePassengerFields"), multi=$("multiPassengerFields");
+    const wrap=$("privModeWrap"), single=$("singlePassengerFields"), multi=$("multiPassengerFields"), bulk=$("adminBulkFields");
     if(!wrap||!single||!multi) return;
     const isPriv=!!(user && user.email && account.isPrivileged);
-    wrap.classList.toggle("hidden",!isPriv);
-    if(!isPriv){
-      privMultiMode=false;
+    const isAdm=!!(user && user.email && account.isAdmin);
+    wrap.classList.toggle("hidden",!isPriv && !isAdm);
+    if($("modeBulkBtn")) $("modeBulkBtn").classList.toggle("hidden",!isAdm);
+    if(!isPriv && !isAdm){
+      privMode="self";
       single.classList.remove("hidden");
       multi.classList.add("hidden");
+      if(bulk) bulk.classList.add("hidden");
       $("fName").required=true; $("fPhone").required=true;
+      if($("bulkContact1")) $("bulkContact1").required=false;
       $("bookBtn").textContent="BOOK SEAT →";
       return;
     }
+    if(privMode==="bulk" && !isAdm) privMode="self";
+    if(privMode==="multi" && !isPriv) privMode="self";
     const lim=account.limits||{maxPerBooking:1,maxPerService:0};
-    $("privLimitsInfo").textContent=`Max ${lim.maxPerBooking}/booking`+(lim.maxPerService?` · ${lim.maxPerService}/bus`:"");
-    $("modeSelfBtn").classList.toggle("solid",!privMultiMode);
-    $("modeMultiBtn").classList.toggle("solid",privMultiMode);
-    single.classList.toggle("hidden",privMultiMode);
-    multi.classList.toggle("hidden",!privMultiMode);
-    $("fName").required=!privMultiMode;
-    $("fPhone").required=!privMultiMode;
-    if(privMultiMode){
+    $("privLimitsInfo").textContent=isAdm
+      ? `Admin · up to ${lim.maxPerBooking}/booking`
+      : (`Max ${lim.maxPerBooking}/booking`+(lim.maxPerService?` · ${lim.maxPerService}/bus`:""));
+    $("modeSelfBtn").classList.toggle("solid",privMode==="self");
+    $("modeMultiBtn").classList.toggle("solid",privMode==="multi");
+    if($("modeBulkBtn")) $("modeBulkBtn").classList.toggle("solid",privMode==="bulk");
+
+    single.classList.toggle("hidden",privMode!=="self");
+    multi.classList.toggle("hidden",privMode!=="multi");
+    if(bulk) bulk.classList.toggle("hidden",privMode!=="bulk");
+
+    $("fName").required=(privMode==="self");
+    $("fPhone").required=(privMode==="self");
+    if($("bulkContact1")) $("bulkContact1").required=(privMode==="bulk");
+
+    if(privMode==="multi"){
       renderAttendees();
       $("bookBtn").textContent=`BOOK ${attendees.length} TICKET${attendees.length>1?"S":""} →`;
+    }else if(privMode==="bulk"){
+      renderBulkRoster();
+      const cnt=bulkRows.length||1;
+      $("bookBtn").textContent=`BOOK ${cnt} SEAT${cnt>1?"S":""} →`;
     }else{
       $("bookBtn").textContent="BOOK SEAT →";
     }
@@ -279,11 +370,11 @@
         ${attendees.length>1?`<button type="button" class="cancel att-rem" data-idx="${i}" style="padding:3px 8px;font-size:11px">Remove</button>`:""}
       </div>
       <label class="fld"><span>FULL NAME</span>
-        <input class="att-name" ${privMultiMode?"required":""} maxlength="60" placeholder="Passenger full name" value="${escAttr(a.name)}" />
+        <input class="att-name" ${privMode==="multi"?"required":""} maxlength="60" placeholder="Passenger full name" value="${escAttr(a.name)}" />
       </label>
       <div class="two">
         <label class="fld"><span>PHONE</span>
-          <input class="att-phone" ${privMultiMode?"required":""} inputmode="tel" pattern="[0-9+\\-\\s]{8,15}" placeholder="10-digit mobile" value="${escAttr(a.phone)}" />
+          <input class="att-phone" ${privMode==="multi"?"required":""} inputmode="tel" pattern="[0-9+\\-\\s]{8,15}" placeholder="10-digit mobile" value="${escAttr(a.phone)}" />
         </label>
         <label class="fld"><span>HOLDER EMAIL (optional)</span>
           <input class="att-email" type="email" maxlength="100" placeholder="passenger@email" value="${escAttr(a.email)}" />
@@ -303,8 +394,9 @@
     const addBtn=$("addAttendeeBtn");
     if(addBtn) addBtn.disabled=attendees.length>=maxB;
   }
-  if($("modeSelfBtn")) $("modeSelfBtn").onclick=()=>setPrivMode(false);
-  if($("modeMultiBtn")) $("modeMultiBtn").onclick=()=>setPrivMode(true);
+  if($("modeSelfBtn")) $("modeSelfBtn").onclick=()=>setPrivMode("self");
+  if($("modeMultiBtn")) $("modeMultiBtn").onclick=()=>setPrivMode("multi");
+  if($("modeBulkBtn")) $("modeBulkBtn").onclick=()=>setPrivMode("bulk");
   if($("addAttendeeBtn")) $("addAttendeeBtn").onclick=()=>{
     syncAttendeesFromDom();
     const maxB=(account.limits&&account.limits.maxPerBooking)||1;
@@ -312,6 +404,48 @@
     attendees.push({name:"",phone:"",email:"",notes:""});
     paintPrivilegedUI();
   };
+  if($("bulkCount")) $("bulkCount").addEventListener("change",()=>resizeBulkRows($("bulkCount").value));
+  if($("bulkPlaceholders")) $("bulkPlaceholders").addEventListener("change",()=>{ syncBulkRosterFromDom(); renderBulkRoster(); });
+  document.querySelectorAll(".chip-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>resizeBulkRows(btn.dataset.seats));
+  });
+  if($("bulkParseBtn")) $("bulkParseBtn").onclick=()=>{
+    const parsed=parseBulkRosterText($("bulkPaste").value);
+    if(!parsed.length){ toast("Nothing to parse — enter one passenger per line.","err"); return; }
+    const capped=parsed.slice(0,50);
+    bulkRows=capped.map(p=>({name:p.name, rollNo:p.rollNo}));
+    $("bulkCount").value=String(bulkRows.length);
+    if($("bulkParseInfo")) $("bulkParseInfo").textContent=`Parsed ${bulkRows.length} passenger(s).`;
+    paintPrivilegedUI();
+  };
+
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(()=>toast("Copied slip for WhatsApp!","ok")).catch(()=>fallbackCopy(text));
+    }else{ fallbackCopy(text); }
+  }
+  function fallbackCopy(text){
+    const ta=document.createElement("textarea");
+    ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("Copied slip for WhatsApp!","ok"); }catch(e){ toast("Copy failed — please copy manually.","err"); }
+    ta.remove();
+  }
+  function buildWhatsAppSlip(g){
+    const lines=[
+      `*SWC Bus Slip · ${g.groupLabel || g.serviceName || "Group Booking"}*`,
+      `Ref: ${g.bookingRef}`,
+      `Bus: ${g.serviceName || ""} (${g.departure || g.serviceDate || ""})`,
+      g.contacts ? `Contact: ${g.contacts}` : "",
+      "",
+      ...(g.tickets||[]).map((t,i)=>{
+        const stTxt=t.status==="CONFIRMED"?`Seat ${t.seatNo}`:t.status==="WAITLIST"?`WL #${t.waitlistPosition}`:"CANCELLED";
+        const rn=t.rollNo?` (${t.rollNo})`:"";
+        return `${i+1}. ${t.name||t.holderName}${rn} — ${stTxt} [${t.bookingId}]`;
+      })
+    ].filter(x=>x!==null && x!==undefined);
+    return lines.join("\n");
+  }
 
   /* book — email comes ONLY from Google login, never from the input */
   $("bookForm").addEventListener("submit",async(e)=>{
@@ -328,7 +462,50 @@
     $("fEmail").value=email; // re-sync in case DevTools tampered with it
     if(!email.endsWith(DOMAIN)){ msg.className="form-msg err"; msg.textContent="Only "+DOMAIN+" IDs can book. You are signed in as "+email+"."; return; }
 
-    if(account.isPrivileged && privMultiMode){
+    if(account.isAdmin && privMode==="bulk"){
+      syncBulkRosterFromDom();
+      const seatCount=Math.max(1,Math.min(50,parseInt($("bulkCount").value,10)||bulkRows.length));
+      const groupLabel=$("bulkGroup").value.trim() || "Admin Group";
+      const contact1=$("bulkContact1").value.trim();
+      const contact2=$("bulkContact2").value.trim();
+      const allowPlaceholders=$("bulkPlaceholders").checked;
+      const passengers=bulkRows.slice(0,seatCount).map(r=>({name:String(r.name||"").trim(), rollNo:String(r.rollNo||"").trim()}));
+      $("bookBtn").disabled=true; $("bookBtn").textContent="BOOKING…";
+      try{
+        const j=await apiPost({
+          action:"admin_bulk_book", serviceId, serviceDate:svc.serviceDate,
+          seatCount, groupLabel, contact1, contact2, allowPlaceholders, passengers,
+          email, idToken:user.idToken
+        });
+        if(!j.ok) throw new Error(j.error);
+        const slipText=buildWhatsAppSlip({
+          bookingRef:j.bookingRef, groupLabel:j.groupLabel, serviceName:j.serviceName,
+          departure:j.departure||j.serviceDate, contacts:j.contacts, tickets:j.tickets
+        });
+        const listHtml=(j.tickets||[]).map((tk,idx)=>{
+          const stTxt=tk.status==="CONFIRMED"?`CONFIRMED · Seat ${esc(tk.seatNo)}`:`WAITLIST #${esc(tk.waitlistPosition)}`;
+          return `<div style="margin:3px 0">${idx+1}. <b>${esc(tk.name)}</b>${tk.rollNo?" ("+esc(tk.rollNo)+")":""} — ${esc(tk.bookingId)} (${stTxt})</div>`;
+        }).join("");
+        msg.className="form-msg ok"; msg.textContent=j.message;
+        showModal("Bulk seats booked ✅",
+          `Group: <b>${esc(j.groupLabel)}</b> · Ref: <b>${esc(j.bookingRef)}</b><br>Contacts: <b>${esc(j.contacts)}</b><br><br>${listHtml}<br>Summary mail sent to <b>${esc(email)}</b>.`,
+          slipText);
+        bulkRows=Array.from({length:5},()=>({name:"",rollNo:""}));
+        if($("bulkPaste")) $("bulkPaste").value="";
+        if($("bulkParseInfo")) $("bulkParseInfo").textContent="";
+        loadServices(); loadMy();
+        loadAdminData();
+      }catch(err){
+        msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
+        if(/sign-in|token|expired|login/i.test(err.message||"")) paintUser();
+      }finally{
+        $("bookBtn").disabled=false;
+        paintPrivilegedUI();
+      }
+      return;
+    }
+
+    if(account.isPrivileged && privMode==="multi"){
       syncAttendeesFromDom();
       const cleaned=attendees.map(a=>({
         name:String(a.name||"").trim(),
@@ -381,6 +558,205 @@
     finally{ $("bookBtn").disabled=false; $("bookBtn").textContent="BOOK SEAT →"; }
   });
 
+  function renderBookingGroups(containerEl, list, { allowAdminGroupTools }){
+    if(!list.length){
+      containerEl.innerHTML=`<p class="hint">No bookings found.</p>`;
+      return;
+    }
+    if(!allowAdminGroupTools){
+      containerEl.innerHTML=list.map(b=>{
+        const nm=b.serviceName||b.day||"";
+        const dep=b.departure||b.serviceDate||"";
+        const privLine=(b.bookingType==="PRIVILEGED")
+          ? `<br><span class="id">Passenger: ${esc(b.name)}${b.holderEmail?" ("+esc(b.holderEmail)+")":""}${b.bookingRef?" · Ref "+esc(b.bookingRef):""}</span>`
+          : "";
+        return `<div class="ticket-row">
+        <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span>${privLine}</div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
+        ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
+      </div>`;}).join("");
+      return;
+    }
+
+    const groupsMap=new Map();
+    const items=[];
+    for(const b of list){
+      const ref=b.bookingRef||"";
+      if(ref){
+        if(!groupsMap.has(ref)){
+          const g={
+            kind:"group", bookingRef:ref,
+            groupLabel:b.groupLabel||"",
+            serviceName:b.serviceName||b.day||"",
+            serviceDate:b.serviceDate||"",
+            departure:b.departure||b.serviceDate||"",
+            bookedBy:b.bookedBy||"",
+            contacts:b.holderPhone||b.phone||"",
+            tickets:[]
+          };
+          groupsMap.set(ref,g);
+          items.push(g);
+        }
+        groupsMap.get(ref).tickets.push(b);
+      }else{
+        items.push({kind:"single",b});
+      }
+    }
+
+    containerEl.innerHTML=items.map((it,idx)=>{
+      if(it.kind==="single"){
+        const b=it.b;
+        const nm=b.serviceName||b.day||"";
+        const dep=b.departure||b.serviceDate||"";
+        const bName=b.holderName||b.name||"";
+        return `<div class="ticket-row">
+          <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)} · ${esc(bName)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span></div>
+          <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
+          ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
+        </div>`;
+      }
+      const g=it;
+      const confC=g.tickets.filter(t=>t.status==="CONFIRMED").length;
+      const wlC=g.tickets.filter(t=>t.status==="WAITLIST").length;
+      const activeC=confC+wlC;
+      const title=g.groupLabel?`${esc(g.groupLabel)} · ${esc(g.serviceName)}`:esc(g.serviceName||g.serviceDate);
+      const summary=`${g.tickets.length} seat${g.tickets.length>1?"s":""} (${confC} CONFIRMED${wlC?", "+wlC+" WL":""})`;
+      const tkRows=g.tickets.map((t,ti)=>{
+        const pName=t.holderName||t.name||"";
+        const pRoll=t.rollNo?` (${esc(t.rollNo)})`:"";
+        const stInfo=t.seatNo?`seat ${esc(t.seatNo)}`:(t.waitlistPosition?`WL #${esc(t.waitlistPosition)}`:"");
+        return `<div class="group-ticket-item">
+          <span>${ti+1}. <b>${esc(pName)}</b>${pRoll} <span class="id">· ${esc(t.bookingId)}${stInfo?" · "+stInfo:""}</span></span>
+          <span style="display:flex;gap:6px;align-items:center">
+            <span class="pill ${escAttr(t.status)}">${esc(t.status)}</span>
+            ${(t.status==="CONFIRMED"||t.status==="WAITLIST")?`<button type="button" class="cancel" onclick="window._cancel('${escAttr(t.bookingId)}')" style="padding:3px 7px;font-size:10.5px">Cancel</button>`:""}
+          </span>
+        </div>`;
+      }).join("");
+      return `<div class="group-card" data-ref="${escAttr(g.bookingRef)}">
+        <div class="group-head">
+          <div>
+            <strong>${title} · ${esc(g.departure||g.serviceDate)}</strong><br>
+            <span class="id">Ref ${esc(g.bookingRef)} · ${summary}${g.contacts?" · Contact: "+esc(g.contacts):""}${g.bookedBy?" · By: "+esc(g.bookedBy):""}</span>
+          </div>
+          <span class="pill ${activeC?"CONFIRMED":"CANCELLED"}">${activeC?summary:"CANCELLED"}</span>
+        </div>
+        <div class="group-actions">
+          ${activeC?`<button type="button" class="mini-btn grp-edit" data-idx="${idx}">Edit Roster</button>`:""}
+          <button type="button" class="mini-btn grp-copy" data-idx="${idx}">Copy WhatsApp</button>
+          <button type="button" class="mini-btn grp-toggle" data-idx="${idx}">Passengers (${g.tickets.length})</button>
+          ${activeC?`<button type="button" class="cancel grp-cancel" data-ref="${escAttr(g.bookingRef)}">Cancel Group</button>`:""}
+        </div>
+        <div class="group-tickets hidden" id="grpTk_${escAttr(containerEl.id)}_${idx}">${tkRows}</div>
+      </div>`;
+    }).join("");
+
+    containerEl.querySelectorAll(".grp-toggle").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        const el=$("grpTk_"+containerEl.id+"_"+btn.dataset.idx);
+        if(el) el.classList.toggle("hidden");
+      });
+    });
+    containerEl.querySelectorAll(".grp-copy").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        const g=items[Number(btn.dataset.idx)];
+        if(g && g.kind==="group") copyText(buildWhatsAppSlip(g));
+      });
+    });
+    containerEl.querySelectorAll(".grp-edit").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        const g=items[Number(btn.dataset.idx)];
+        if(g && g.kind==="group") openRosterEditorModal(g);
+      });
+    });
+    containerEl.querySelectorAll(".grp-cancel").forEach(btn=>{
+      btn.addEventListener("click",async()=>{
+        const ref=btn.dataset.ref;
+        if(!confirm("Cancel ALL active seats in "+ref+"? Seats will be released to the waitlist.")) return;
+        try{
+          const j=await apiPost({action:"admin_cancel_group",bookingRef:ref,email:user.email.toLowerCase(),idToken:user.idToken});
+          if(!j.ok) throw new Error(j.error);
+          toast(j.message,"ok");
+          loadServices(); loadMy(); loadAdminData();
+        }catch(err){ toast(err.message,"err"); }
+      });
+    });
+  }
+
+  function openRosterEditorModal(g){
+    if(!$("rosterModal")) return;
+    $("rosterModalTitle").textContent="Edit Roster · "+g.bookingRef;
+    $("rosterRefInput").value=g.bookingRef;
+    $("rosterGroupInput").value=g.groupLabel||"Admin Group";
+    const cParts=String(g.contacts||"").split("/").map(s=>s.trim());
+    $("rosterContact1Input").value=cParts[0]||"";
+    $("rosterContact2Input").value=cParts[1]||"";
+    $("rosterPasteInput").value="";
+    $("rosterMsg").className="form-msg"; $("rosterMsg").textContent="";
+    const activeTickets=g.tickets.filter(t=>t.status==="CONFIRMED"||t.status==="WAITLIST");
+    $("rosterRowsBox").innerHTML=activeTickets.map((t,i)=>{
+      const pName=t.holderName||t.name||"";
+      const pRoll=t.rollNo||"";
+      return `<div class="bulk-row roster-edit-row" data-bid="${escAttr(t.bookingId)}">
+        <span class="bulk-num">#${i+1}</span>
+        <input class="re-name" required maxlength="60" placeholder="Passenger name" value="${escAttr(pName)}" />
+        <input class="re-roll" maxlength="32" placeholder="Roll No" value="${escAttr(pRoll)}" />
+      </div>`;
+    }).join("");
+    $("rosterModal").classList.remove("hidden");
+  }
+  if($("rosterCancelBtn")) $("rosterCancelBtn").onclick=()=>$("rosterModal").classList.add("hidden");
+  if($("rosterModal")) $("rosterModal").addEventListener("click",(e)=>{ if(e.target.id==="rosterModal") $("rosterModal").classList.add("hidden"); });
+  if($("rosterParseBtn")) $("rosterParseBtn").onclick=()=>{
+    const parsed=parseBulkRosterText($("rosterPasteInput").value);
+    if(!parsed.length){ toast("Nothing to parse.","err"); return; }
+    const rows=$("rosterRowsBox").querySelectorAll(".roster-edit-row");
+    rows.forEach((row,idx)=>{
+      if(parsed[idx]){
+        row.querySelector(".re-name").value=parsed[idx].name;
+        row.querySelector(".re-roll").value=parsed[idx].rollNo;
+      }
+    });
+    toast(`Filled ${Math.min(parsed.length,rows.length)} row(s).`,"ok");
+  };
+  if($("rosterEditForm")) $("rosterEditForm").addEventListener("submit",async(e)=>{
+    e.preventDefault();
+    if(!user||!user.idToken||!account.isAdmin) return;
+    const msg=$("rosterMsg"); msg.className="form-msg"; msg.textContent="";
+    const btn=$("rosterSaveBtn"); btn.disabled=true;
+    try{
+      const updates=Array.from($("rosterRowsBox").querySelectorAll(".roster-edit-row")).map(r=>({
+        bookingId:r.dataset.bid,
+        name:r.querySelector(".re-name").value.trim(),
+        rollNo:r.querySelector(".re-roll").value.trim()
+      }));
+      const j=await apiPost({
+        action:"admin_update_roster",
+        bookingRef:$("rosterRefInput").value,
+        groupLabel:$("rosterGroupInput").value.trim(),
+        contact1:$("rosterContact1Input").value.trim(),
+        contact2:$("rosterContact2Input").value.trim(),
+        updates,
+        email:user.email.toLowerCase(),
+        idToken:user.idToken
+      });
+      if(!j.ok) throw new Error(j.error);
+      toast(j.message,"ok");
+      $("rosterModal").classList.add("hidden");
+      loadMy(); loadAdminData();
+    }catch(err){
+      msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
+    }finally{
+      btn.disabled=false;
+    }
+  });
+
+  function renderMyBookings(list){
+    const box=$("myList");
+    if(!list.length){ box.innerHTML=`<p class="hint">No bookings for <b>${esc(user?user.email.toLowerCase():"")}</b>.</p>`; return; }
+    renderBookingGroups(box,list,{allowAdminGroupTools:!!(user&&account.isAdmin)});
+  }
+
   /* my bookings — no manual email entry; loads only the signed-in user's bookings */
   async function loadMy(){
     const box=$("myList");
@@ -392,19 +768,9 @@
       const j=await apiPost({action:"mybookings",email,idToken:user.idToken});
       if(!j.ok) throw new Error(j.error);
       list=j.bookings;
+      lastMyBookings=list;
     }catch(e){ box.innerHTML=`<p class="hint">⚠️ ${esc(e.message)}</p>`; return; }
-    if(!list.length){ box.innerHTML=`<p class="hint">No bookings for <b>${esc(email)}</b>.</p>`; return; }
-    box.innerHTML=list.map(b=>{
-      const nm=b.serviceName||b.day||"";
-      const dep=b.departure||b.serviceDate||"";
-      const privLine=(b.bookingType==="PRIVILEGED")
-        ? `<br><span class="id">Passenger: ${esc(b.name)}${b.holderEmail?" ("+esc(b.holderEmail)+")":""}${b.bookingRef?" · Ref "+esc(b.bookingRef):""}</span>`
-        : "";
-      return `<div class="ticket-row">
-      <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span>${privLine}</div>
-      <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
-      ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
-    </div>`;}).join("");
+    renderMyBookings(list);
   }
   window._cancel=async(id)=>{
     if(!user||!user.email||!user.idToken){ toast("Please sign in first.","err"); return; }
@@ -473,13 +839,7 @@
 
       if(!bRes.ok) throw new Error(bRes.error);
       const bookings=bRes.bookings||[];
-      bkBox.innerHTML=bookings.length ? bookings.map(b=>`<div class="ticket-row">
-        <div>
-          <strong>${esc(b.holderName)} · ${esc(b.serviceName||b.serviceDate)} (${esc(b.serviceDate)})</strong><br>
-          <span class="id">${esc(b.bookingId)}${b.bookingRef?" · Ref "+esc(b.bookingRef):""} · By: ${esc(b.bookedBy)}${b.holderEmail?" · Holder: "+esc(b.holderEmail):""}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span>
-        </div>
-        <span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
-      </div>`).join("") : `<p class="hint">No privileged bookings yet.</p>`;
+      renderBookingGroups(bkBox,bookings,{allowAdminGroupTools:true});
     }catch(e){
       accBox.innerHTML=`<p class="hint">⚠️ ${esc(e.message)}</p>`;
       bkBox.innerHTML=``;
