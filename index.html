@@ -58,7 +58,7 @@
       </label>
       <div id="privModeWrap" class="priv-box hidden">
         <div class="priv-head">
-          <span class="pill CONFIRMED">PRIVILEGED</span>
+          <span id="privRoleBadge" class="pill CONFIRMED">PRIVILEGED</span>
           <span id="privLimitsInfo" class="mono"></span>
         </div>
         <div class="priv-tabs">
@@ -121,7 +121,7 @@
         <div id="bulkRosterList" class="bulk-grid"></div>
       </div>
       <label class="fld"><span>IISER EMAIL · LOCKED TO GOOGLE LOGIN 🔒</span>
-        <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" onfocus="this.blur()" />
+        <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" />
       </label>
       <p class="hint lock-note">🔒 Email cannot be typed — it is taken only from your verified Google sign-in and must end with <strong>@iisertvm.ac.in</strong>.</p>
       <div id="formMsg" class="form-msg"></div>
@@ -171,6 +171,10 @@
 
     <div style="margin-top:18px">
       <strong class="mono" style="font-size:11px;letter-spacing:1.5px">PRIVILEGED BOOKINGS</strong>
+      <div class="adm-filter-bar">
+        <input id="admFilterInput" type="search" placeholder="Filter by Ref, Group, Name, Roll No, Email…" />
+        <label class="check-row" style="margin:0;white-space:nowrap"><input id="admActiveOnly" type="checkbox" /><span>Active only</span></label>
+      </div>
       <div id="admBookingsList" class="my-list"><p class="hint">Loading…</p></div>
     </div>
   </section>
@@ -185,7 +189,7 @@
   </div>
 </div>
 <div id="rosterModal" class="modal hidden">
-  <div class="modal-card" style="max-height:88vh;overflow-y:auto;max-width:520px">
+  <div class="modal-card" style="max-width:520px">
     <h3 id="rosterModalTitle">Edit Group Roster</h3>
     <form id="rosterEditForm">
       <input type="hidden" id="rosterRefInput" />

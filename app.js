@@ -13,16 +13,41 @@
   let attendees = [{ name: "", phone: "", email: "", notes: "" }];
   let bulkRows = Array.from({ length: 5 }, () => ({ name: "", rollNo: "" }));
   let lastMyBookings = [];
+  let lastAdminBookings = [];
   let lastModalCopyText = "";
-  try { user = JSON.parse(localStorage.getItem("swc_user") || "null"); } catch(e){ user=null; }
+  let lastAutoRefreshAt = 0;
+
+  function decodeJwtPayload(token){
+    const parts=String(token||"").split(".");
+    if(parts.length<2) throw new Error("Invalid token");
+    let b64=parts[1].replace(/-/g,"+").replace(/_/g,"/");
+    while(b64.length%4) b64+="=";
+    const bin=atob(b64);
+    const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    const txt=(typeof TextDecoder!=="undefined") ? new TextDecoder().decode(bytes) : bin;
+    return JSON.parse(txt);
+  }
+  function clearUserSession(){
+    user=null;
+    lastMyBookings=[];
+    lastAdminBookings=[];
+    try{sessionStorage.removeItem("swc_user");}catch(e){}
+    try{localStorage.removeItem("swc_user");}catch(e){}
+    try{google.accounts.id.disableAutoSelect();}catch(e){}
+  }
+  try {
+    user = JSON.parse(sessionStorage.getItem("swc_user") || "null");
+    try{localStorage.removeItem("swc_user");}catch(e){}
+  } catch(e){ user=null; }
   // Drop restored sessions that are not IISER or whose Google token already expired
   try{
-    if(user && (!user.email || String(user.email).toLowerCase().indexOf(DOMAIN)===-1)) user=null;
+    if(user && (!user.email || !String(user.email).toLowerCase().trim().endsWith(DOMAIN))) user=null;
     if(user && user.idToken){
-      const pay=JSON.parse(atob(user.idToken.split(".")[1]));
-      if(pay.exp && pay.exp*1000 < Date.now()){ user=null; try{localStorage.removeItem("swc_user");}catch(e){} }
-    } else if(user && !user.idToken){ user=null; try{localStorage.removeItem("swc_user");}catch(e){} }
-  }catch(e){ user=null; }
+      const pay=decodeJwtPayload(user.idToken);
+      if(pay.exp && pay.exp*1000 < Date.now()){ clearUserSession(); }
+    } else if(user && !user.idToken){ clearUserSession(); }
+  }catch(e){ clearUserSession(); }
 
   const pad = (n)=>String(n).padStart(2,"0");
   const fmtD = (iso)=>{ const p=String(iso).split("-").map(Number); return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}); };
@@ -114,13 +139,31 @@
         </div>
         <div class="seat-big">${s.disabled?"–":s.available}<small> / ${s.totalSeats} left</small></div>
         <div class="meter"><i style="width:${s.disabled?0:pct}%"></i></div>
-        <button class="pick" ${can?"":"disabled"} onclick="window._prefill('${esc(s.serviceId)}')">${btn}</button>
+        <button class="pick" ${can?"":"disabled"} data-sid="${escAttr(s.serviceId)}">${btn}</button>
       </div>`;
     }).join("") || `<p class="hint">No upcoming buses right now — check back soon.</p>`;
-    $("fService").innerHTML=services.map(s=>`<option value="${esc(s.serviceId)}">${s.kind==="special"?esc(s.serviceName)+" · ":""}${String(s.day||"").slice(0,3)} ${fmtD(s.serviceDate)} — ${s.disabled?"off":s.available<=0?"full · waitlist":s.available+" left"}</option>`).join("");
+    cardsEl.querySelectorAll(".pick[data-sid]").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        $("fService").value=btn.dataset.sid;
+        $("bookForm").scrollIntoView({behavior:"smooth",block:"center"});
+      });
+    });
+    const isAdm=!!(user&&user.email&&account.isAdmin);
+    const prevSel=$("fService").value;
+    $("fService").innerHTML=services.map(s=>{
+      const allowSel=s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming");
+      const tag=s.kind==="special"?esc(s.serviceName)+" · ":"";
+      const stTxt=s.disabled?"off":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
+      return `<option value="${escAttr(s.serviceId)}" ${allowSel?"":"disabled"}>${tag}${esc(String(s.day||"").slice(0,3))} ${fmtD(s.serviceDate)} — ${stTxt}</option>`;
+    }).join("");
+    if(prevSel && Array.from($("fService").options||[]).some(o=>o.value===prevSel && !o.disabled)){
+      $("fService").value=prevSel;
+    }else{
+      const firstOpen=Array.from($("fService").options||[]).find(o=>!o.disabled);
+      if(firstOpen) $("fService").value=firstOpen.value;
+    }
     tick();
   }
-  window._prefill=(sid)=>{ $("fService").value=sid; $("bookForm").scrollIntoView({behavior:"smooth",block:"center"}); };
 
   function shortDay(s){ return s.kind==="special"?s.serviceName:String(s.day||"").slice(0,3); }
   function tick(){
@@ -135,7 +178,15 @@
       if(now<=dep){ ev={t:dep,label:`${shortDay(s)} bus leaves in`}; break; }
     }
     if(!ev){ countdownEl.textContent="No upcoming buses right now — check back soon."; return; }
-    const ms=ev.t-now; if(ms<0){countdownEl.textContent="updating…";return;}
+    const ms=ev.t-now;
+    if(ms<=0){
+      countdownEl.textContent="updating…";
+      if(Date.now()-lastAutoRefreshAt>5000){
+        lastAutoRefreshAt=Date.now();
+        loadServices();
+      }
+      return;
+    }
     const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),sec=Math.floor(ms%6e4/1e3);
     countdownEl.textContent=`⏳ ${ev.label} ${pad(h)}:${pad(m)}:${pad(sec)}`;
   }
@@ -155,12 +206,17 @@
       return;
     }
     let ready=false;
+    let bootTries=0;
     const boot=()=>{
       try{
         google.accounts.id.initialize({client_id:cid,callback:onCred,hd:"iisertvm.ac.in",auto_select:false});
         google.accounts.id.renderButton($("gBtnWrap"),{theme:"outline",size:"large",text:"signin_with",shape:"rectangular"});
         ready=true;
-      }catch(e){ setTimeout(boot,800); }
+      }catch(e){
+        bootTries++;
+        if(bootTries<15) setTimeout(boot,800);
+        else toast("Google Sign-In failed to load. Check ad-blocker or connection.","err");
+      }
     };
     boot();
     $("loginBtn").onclick=()=>{ try{google.accounts.id.prompt();}catch(e){ if(!ready) toast("Google sign-in still loading…","err"); } };
@@ -177,17 +233,16 @@
       if(e.type==="keydown" && (e.key==="Tab"||e.key==="Escape")) return;
       e.preventDefault();
     }));
-    el.addEventListener("focus",()=>el.blur());
   }
   function onCred(resp){
     try{
-      const payload=JSON.parse(atob(resp.credential.split(".")[1]));
+      const payload=decodeJwtPayload(resp.credential);
       const email=(payload.email||"").toLowerCase().trim();
       if(payload.hd && payload.hd.toLowerCase()!=="iisertvm.ac.in"){ toast("Only @iisertvm.ac.in IDs can book.","err"); return; }
       if(!email.endsWith(DOMAIN)){ toast("Only "+DOMAIN+" IDs can book. Signed in as "+email,"err"); return; }
       if(payload.email_verified===false){ toast("Google email not verified. Use a verified @iisertvm.ac.in ID.","err"); return; }
       user={name:payload.name||email.split("@")[0],email,idToken:resp.credential};
-      try{localStorage.setItem("swc_user",JSON.stringify(user));}catch(e){}
+      try{sessionStorage.setItem("swc_user",JSON.stringify(user));}catch(e){}
       paintUser();
       if(!$("fName").value&&payload.name) $("fName").value=payload.name;
       toast("Verified "+email,"ok");
@@ -204,19 +259,23 @@
       $("fEmail").value=user.email; // auto-fill only, never typed
       $("authGate").classList.add("hidden");
       $("myAuthHint").textContent="Signed in as "+user.email+" — showing your bookings.";
+      if(CFG.GOOGLE_CLIENT_ID) $("bookBtn").disabled=false;
     }else{
       account = { isAdmin: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
       privMode = "self";
+      lastMyBookings = [];
+      lastAdminBookings = [];
       $("fEmail").value="";
       $("authGate").classList.remove("hidden");
       $("myAuthHint").textContent="🔒 Sign in with Google above to see / cancel your bookings. Email lookup is disabled — bookings load only from your signed-in ID.";
       $("myList").innerHTML=`<p class="hint">Not signed in.</p>`;
+      $("bookBtn").disabled=true;
     }
     paintPrivilegedUI();
     paintAdminUI();
     if(services.length) render();
   }
-  $("logoutBtn").onclick=()=>{ user=null; try{localStorage.removeItem("swc_user");}catch(e){} try{google.accounts.id.disableAutoSelect();}catch(e){} paintUser(); };
+  $("logoutBtn").onclick=()=>{ clearUserSession(); paintUser(); };
 
   /* privileged & admin bulk booking UI (bulk roster = Master Admin only) */
   async function loadAccountContext(){
@@ -317,11 +376,12 @@
       $("fName").required=true; $("fPhone").required=true;
       if($("bulkContact1")) $("bulkContact1").required=false;
       if($("bulkContactEmail")) $("bulkContactEmail").required=false;
-      $("bookBtn").textContent="BOOK SEAT →";
+      $("bookBtn").textContent=(user&&user.email)?"BOOK SEAT →":"SIGN IN ABOVE TO BOOK";
       return;
     }
     if(privMode==="bulk" && !isAdm) privMode="self";
     if(privMode==="multi" && !isPriv) privMode="self";
+    if($("privRoleBadge")) $("privRoleBadge").textContent=isAdm?"MASTER ADMIN":"PRIVILEGED";
     const lim=account.limits||{maxPerBooking:1,maxPerService:0};
     $("privLimitsInfo").textContent=isAdm
       ? `Admin · up to ${lim.maxPerBooking}/booking`
@@ -406,7 +466,11 @@
     attendees.push({name:"",phone:"",email:"",notes:""});
     paintPrivilegedUI();
   };
-  if($("bulkCount")) $("bulkCount").addEventListener("change",()=>resizeBulkRows($("bulkCount").value));
+  if($("bulkCount")){
+    const onBulkCount=()=>resizeBulkRows($("bulkCount").value);
+    $("bulkCount").addEventListener("input",onBulkCount);
+    $("bulkCount").addEventListener("change",onBulkCount);
+  }
   if($("bulkPlaceholders")) $("bulkPlaceholders").addEventListener("change",()=>{ syncBulkRosterFromDom(); renderBulkRoster(); });
   document.querySelectorAll(".chip-btn").forEach(btn=>{
     btn.addEventListener("click",()=>resizeBulkRows(btn.dataset.seats));
@@ -434,13 +498,16 @@
     ta.remove();
   }
   function buildWhatsAppSlip(g){
+    const active=(g.tickets||[]).filter(t=>t.status!=="CANCELLED");
+    const list=active.length?active:(g.tickets||[]);
     const lines=[
       `*SWC Bus Slip · ${g.groupLabel || g.serviceName || "Group Booking"}*`,
       `Ref: ${g.bookingRef}`,
       `Bus: ${g.serviceName || ""} (${g.departure || g.serviceDate || ""})`,
+      g.route ? `Route: ${g.route}` : "",
       g.contacts ? `Contact: ${g.contacts}` : "",
       "",
-      ...(g.tickets||[]).map((t,i)=>{
+      ...list.map((t,i)=>{
         const stTxt=t.status==="CONFIRMED"?`Seat ${t.seatNo}`:t.status==="WAITLIST"?`WL #${t.waitlistPosition}`:"CANCELLED";
         const rn=t.rollNo?` (${t.rollNo})`:"";
         return `${i+1}. ${t.name||t.holderName}${rn} — ${stTxt} [${t.bookingId}]`;
@@ -483,7 +550,7 @@
         if(!j.ok) throw new Error(j.error);
         const slipText=buildWhatsAppSlip({
           bookingRef:j.bookingRef, groupLabel:j.groupLabel, serviceName:j.serviceName,
-          departure:j.departure||j.serviceDate, contacts:j.contacts, tickets:j.tickets
+          departure:j.departure||j.serviceDate, route:j.route||svc.route, contacts:j.contacts, tickets:j.tickets
         });
         const listHtml=(j.tickets||[]).map((tk,idx)=>{
           const stTxt=tk.status==="CONFIRMED"?`CONFIRMED · Seat ${esc(tk.seatNo)}`:`WAITLIST #${esc(tk.waitlistPosition)}`;
@@ -494,13 +561,14 @@
           `Group: <b>${esc(j.groupLabel)}</b> · Ref: <b>${esc(j.bookingRef)}</b><br>Contacts: <b>${esc(j.contacts)}</b>${j.contactEmail?" · <b>"+esc(j.contactEmail)+"</b>":""}<br><br>${listHtml}<br>Confirmation mail sent to <b>${esc(j.contactEmail||email)}</b>.`,
           slipText);
         bulkRows=Array.from({length:5},()=>({name:"",rollNo:""}));
+        if($("bulkCount")) $("bulkCount").value="5";
         if($("bulkPaste")) $("bulkPaste").value="";
         if($("bulkParseInfo")) $("bulkParseInfo").textContent="";
         loadServices(); loadMy();
         loadAdminData();
       }catch(err){
         msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
-        if(/sign-in|token|expired|login/i.test(err.message||"")) paintUser();
+        if(/sign-in|token|expired|login/i.test(err.message||"")){ clearUserSession(); paintUser(); }
       }finally{
         $("bookBtn").disabled=false;
         paintPrivilegedUI();
@@ -532,7 +600,7 @@
         if(account.isAdmin) loadAdminData();
       }catch(err){
         msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
-        if(/sign-in|token|expired|login/i.test(err.message||"")) paintUser();
+        if(/sign-in|token|expired|login/i.test(err.message||"")){ clearUserSession(); paintUser(); }
       }finally{
         $("bookBtn").disabled=false;
         paintPrivilegedUI();
@@ -556,9 +624,9 @@
       loadServices(); loadMy();
     }catch(err){
       msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
-      if(/sign-in|token|expired|login/i.test(err.message||"")) paintUser();
+      if(/sign-in|token|expired|login/i.test(err.message||"")){ clearUserSession(); paintUser(); }
     }
-    finally{ $("bookBtn").disabled=false; $("bookBtn").textContent="BOOK SEAT →"; }
+    finally{ $("bookBtn").disabled=false; paintPrivilegedUI(); }
   });
 
   function renderBookingGroups(containerEl, list, { allowAdminGroupTools }){
@@ -574,8 +642,9 @@
         return `<div class="ticket-row">
         <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span></div>
         <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
-        ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
+        ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button type="button" class="cancel tk-cancel" data-bid="${escAttr(b.bookingId)}">Cancel</button>`:""}</div>
       </div>`;}).join("");
+      containerEl.querySelectorAll(".tk-cancel").forEach(btn=>btn.addEventListener("click",()=>cancelSingleBooking(btn.dataset.bid)));
       return;
     }
 
@@ -614,7 +683,7 @@
         return `<div class="ticket-row">
           <div><strong>${esc(nm)} · ${esc(dep)}</strong><br><span class="id">${esc(b.bookingId)} · ${esc(bName)}${b.seatNo?" · seat "+esc(b.seatNo):""}${b.waitlistPosition?" · WL #"+esc(b.waitlistPosition):""}</span></div>
           <div style="display:flex;gap:8px;align-items:center"><span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
-          ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button class="cancel" onclick="window._cancel('${escAttr(b.bookingId)}')">Cancel</button>`:""}</div>
+          ${(b.status==="CONFIRMED"||b.status==="WAITLIST")?`<button type="button" class="cancel tk-cancel" data-bid="${escAttr(b.bookingId)}">Cancel</button>`:""}</div>
         </div>`;
       }
       const g=it;
@@ -631,7 +700,7 @@
           <span>${ti+1}. <b>${esc(pName)}</b>${pRoll} <span class="id">· ${esc(t.bookingId)}${stInfo?" · "+stInfo:""}</span></span>
           <span style="display:flex;gap:6px;align-items:center">
             <span class="pill ${escAttr(t.status)}">${esc(t.status)}</span>
-            ${(t.status==="CONFIRMED"||t.status==="WAITLIST")?`<button type="button" class="cancel" onclick="window._cancel('${escAttr(t.bookingId)}')" style="padding:3px 7px;font-size:10.5px">Cancel</button>`:""}
+            ${(t.status==="CONFIRMED"||t.status==="WAITLIST")?`<button type="button" class="cancel tk-cancel" data-bid="${escAttr(t.bookingId)}" style="padding:3px 7px;font-size:10.5px">Cancel</button>`:""}
           </span>
         </div>`;
       }).join("");
@@ -653,6 +722,7 @@
       </div>`;
     }).join("");
 
+    containerEl.querySelectorAll(".tk-cancel").forEach(btn=>btn.addEventListener("click",()=>cancelSingleBooking(btn.dataset.bid)));
     containerEl.querySelectorAll(".grp-toggle").forEach(btn=>{
       btn.addEventListener("click",()=>{
         const el=$("grpTk_"+containerEl.id+"_"+btn.dataset.idx);
@@ -778,7 +848,7 @@
     }catch(e){ box.innerHTML=`<p class="hint">⚠️ ${esc(e.message)}</p>`; return; }
     renderMyBookings(list);
   }
-  window._cancel=async(id)=>{
+  async function cancelSingleBooking(id){
     if(!user||!user.email||!user.idToken){ toast("Please sign in first.","err"); return; }
     const email=user.email.toLowerCase();
     if(!confirm("Cancel "+id+"? Seat goes to the waitlist.")) return;
@@ -789,7 +859,23 @@
     }catch(e){ toast(e.message,"err"); }
     loadServices(); loadMy();
     if(account.isAdmin) loadAdminData();
-  };
+  }
+
+  function renderFilteredAdminBookings(){
+    const bkBox=$("admBookingsList");
+    if(!bkBox) return;
+    const q=($("admFilterInput")?$("admFilterInput").value:"").trim().toLowerCase();
+    const activeOnly=!!($("admActiveOnly")&&$("admActiveOnly").checked);
+    const filtered=lastAdminBookings.filter(b=>{
+      if(activeOnly && b.status!=="CONFIRMED" && b.status!=="WAITLIST") return false;
+      if(!q) return true;
+      const hay=[b.bookingId,b.bookingRef,b.groupLabel,b.holderName,b.rollNo,b.bookedBy,b.contactEmail,b.holderEmail,b.serviceName,b.serviceDate].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    renderBookingGroups(bkBox,filtered,{allowAdminGroupTools:true});
+  }
+  if($("admFilterInput")) $("admFilterInput").addEventListener("input",renderFilteredAdminBookings);
+  if($("admActiveOnly")) $("admActiveOnly").addEventListener("change",renderFilteredAdminBookings);
 
   /* admin interface (visible only when server confirms Main Administrator) */
   function paintAdminUI(){
@@ -844,8 +930,8 @@
       });
 
       if(!bRes.ok) throw new Error(bRes.error);
-      const bookings=bRes.bookings||[];
-      renderBookingGroups(bkBox,bookings,{allowAdminGroupTools:true});
+      lastAdminBookings=bRes.bookings||[];
+      renderFilteredAdminBookings();
     }catch(e){
       accBox.innerHTML=`<p class="hint">⚠️ ${esc(e.message)}</p>`;
       bkBox.innerHTML=``;
