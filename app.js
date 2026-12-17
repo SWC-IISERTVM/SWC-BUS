@@ -1058,7 +1058,7 @@
     $("genBusTo").value=b.to||"IISER Thiruvananthapuram";
     $("genBusOpens").value=b.opensAtInput||"";
     $("genBusCloses").value=b.closesAtInput||"";
-    $("genBusFare").value=String(b.fare||0);
+    $("genBusFare").value=String(b.fare??100);
     $("genBusNotes").value=b.notes||"";
     $("genBusDisabled").checked=!!b.disabled;
     $("genBusReason").value=b.disableReason||"";
@@ -1376,6 +1376,7 @@
           if($("defCloseTime")) $("defCloseTime").value=d.closeTime||"21:00";
           if($("defDepartTime")) $("defDepartTime").value=d.departTime||"21:00";
           if($("defSeats")) $("defSeats").value=String(d.totalSeats||32);
+          if($("defFare")) $("defFare").value=String(d.fare??100);
         }
         renderAdminBuses();
       }
@@ -1401,6 +1402,7 @@
         closeTime:$("defCloseTime").value,
         departTime:$("defDepartTime").value,
         totalSeats:Number($("defSeats").value),
+        fare:$("defFare")?Number($("defFare").value):100,
         applyToUpcoming:!!$("defApplyUpcoming").checked,
         email:user.email.toLowerCase(),
         idToken:user.idToken

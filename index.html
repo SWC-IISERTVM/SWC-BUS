@@ -175,10 +175,11 @@
           <label class="fld"><span>BOOKING CLOSES TIME (ON BUS DAY)</span>
             <input id="defCloseTime" type="time" value="21:00" required />
           </label>
-          <label class="fld"><span>DEPARTURE TIME &amp; SEATS</span>
-            <div style="display:grid;grid-template-columns:1fr 90px;gap:6px">
+          <label class="fld"><span>DEPARTURE, SEATS &amp; FARE (₹)</span>
+            <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px">
               <input id="defDepartTime" type="time" value="21:00" required />
               <input id="defSeats" type="number" min="1" max="200" value="32" required title="Default total seats" />
+              <input id="defFare" type="number" min="0" step="1" value="100" required title="Default ticket fare in Rs." />
             </div>
           </label>
         </div>
@@ -228,7 +229,7 @@
         </div>
         <div class="two">
           <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
-            <input id="genBusFare" type="number" min="0" step="1" value="0" />
+            <input id="genBusFare" type="number" min="0" step="1" value="100" />
           </label>
           <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
             <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
