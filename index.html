@@ -8,7 +8,7 @@
 <link rel="icon" href="SWCBUS.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css" />
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -31,9 +31,9 @@
 
   <!-- head strip -->
   <section class="route">
-    <h1 class="route-title">🚌 SWC Bus Booking</h1>
-    <div class="route-sub mono">STUDENT WELFARE COUNCIL &middot; IISER TVM</div>
-    <div id="countdown" class="countdown mono">checking live status…</div>
+    <div class="route-kicker mono">STUDENT WELFARE COUNCIL &middot; IISER THIRUVANANTHAPURAM</div>
+    <h1 class="route-title">SWC Shuttle Booking</h1>
+    <div id="countdown" class="countdown mono">Checking live schedule…</div>
   </section>
 
   <div class="perf" aria-hidden="true"></div>
@@ -104,15 +104,15 @@
             <input id="bulkContact2" inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="Backup mobile" />
           </label>
         </div>
-        <label class="fld"><span>PRIMARY CONTACT EMAIL (@iisertvm.ac.in)</span>
-          <input id="bulkContactEmail" type="email" placeholder="coordinator@iisertvm.ac.in (receives mail & can cancel group)" />
+        <label class="fld"><span>PRIMARY CONTACT EMAIL (optional · any domain)</span>
+          <input id="bulkContactEmail" type="email" placeholder="coordinator@email (receives summary slip; @iisertvm can cancel online)" />
         </label>
         <label class="check-row">
           <input id="bulkPlaceholders" type="checkbox" checked />
           <span>Hold seats with placeholder names if blank (fill/edit names later)</span>
         </label>
         <label class="fld"><span>PASTE LIST FROM WHATSAPP / SHEETS (optional)</span>
-          <textarea id="bulkPaste" rows="3" placeholder="e.g.&#10;1. Aarav Menon - IMS23014&#10;2. Diya Nair, IMS22089"></textarea>
+          <textarea id="bulkPaste" rows="3" placeholder="e.g.&#10;1. Aarav Menon - IMS23014 - aarav@gmail.com&#10;2. Diya Nair, IMS22089, diya@iisertvm.ac.in"></textarea>
         </label>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
           <button type="button" id="bulkParseBtn" class="mini-btn">Parse list into rows</button>
@@ -139,43 +139,280 @@
     <div id="myList" class="my-list"><p class="hint">Not signed in.</p></div>
   </section>
 
-  <!-- admin (visible to Main Administrator only) -->
+  <!-- admin (visible to Master Administrators only) -->
   <div id="adminPerf" class="perf hidden" aria-hidden="true"></div>
   <section id="adminSec" class="hidden">
-    <h2 class="sec-t">Admin · Privileged accounts</h2>
-    <p class="hint">Grant or revoke multi-ticket / on-behalf-of-others booking permissions and configure ticket limits.</p>
-    <form id="adminPrivForm">
-      <label class="fld"><span>USER IISER EMAIL</span>
-        <input id="admEmail" type="email" required placeholder="user@iisertvm.ac.in" />
-      </label>
-      <div class="two">
-        <label class="fld"><span>MAX TICKETS / BOOKING</span>
-          <input id="admMaxBook" type="number" min="1" max="50" value="5" required />
-        </label>
-        <label class="fld"><span>MAX TICKETS / BUS (0 = bus cap)</span>
-          <input id="admMaxBus" type="number" min="0" max="200" value="10" required />
-        </label>
-      </div>
-      <label class="fld"><span>NOTES (optional)</span>
-        <input id="admNotes" maxlength="160" placeholder="e.g. Event coordinator / Faculty escort" />
-      </label>
-      <div id="adminFormMsg" class="form-msg"></div>
-      <button class="book-btn" type="submit" id="admSaveBtn">SAVE PRIVILEGED ACCOUNT</button>
-    </form>
-
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
-      <strong class="mono" style="font-size:11px;letter-spacing:1.5px">PRIVILEGED ACCOUNTS</strong>
-      <button type="button" id="admRefreshBtn" class="mini-btn">Refresh</button>
+    <h2 class="sec-t">Master Admin Control</h2>
+    <div class="priv-tabs" style="margin-bottom:14px">
+      <button type="button" id="admTabBusesBtn" class="mini-btn solid">Manage Buses</button>
+      <button type="button" id="admTabBookingsBtn" class="mini-btn">Group Bookings</button>
+      <button type="button" id="admTabAccountsBtn" class="mini-btn">Admin &amp; Privileged Accounts</button>
     </div>
-    <div id="admAccountsList" class="my-list"><p class="hint">Loading…</p></div>
 
-    <div style="margin-top:18px">
-      <strong class="mono" style="font-size:11px;letter-spacing:1.5px">PRIVILEGED BOOKINGS</strong>
+    <!-- TAB 1: MANAGE BUSES (GENERAL WEEKEND + SPECIAL & ROUND-TRIP) -->
+    <div id="admTabBuses">
+      <form id="weekendDefaultsForm" class="admin-panel-box" style="margin-top:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">DEFAULT WEEKEND OPENING &amp; CLOSING TIME</strong>
+          <span class="hint" style="margin:0;font-size:11px">Applies to weekend buses (you can still override individual dates below)</span>
+        </div>
+        <div class="two">
+          <label class="fld"><span>BOOKING OPENS (DAYS BEFORE BUS)</span>
+            <select id="defOpenDays">
+              <option value="0">Same day (0 days before)</option>
+              <option value="1">1 day before</option>
+              <option value="2">2 days before</option>
+              <option value="3">3 days before</option>
+              <option value="5">5 days before</option>
+              <option value="7">7 days before</option>
+            </select>
+          </label>
+          <label class="fld"><span>BOOKING OPENS TIME</span>
+            <input id="defOpenTime" type="time" value="17:30" required />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>BOOKING CLOSES TIME (ON BUS DAY)</span>
+            <input id="defCloseTime" type="time" value="21:00" required />
+          </label>
+          <label class="fld"><span>DEPARTURE TIME &amp; SEATS</span>
+            <div style="display:grid;grid-template-columns:1fr 90px;gap:6px">
+              <input id="defDepartTime" type="time" value="21:00" required />
+              <input id="defSeats" type="number" min="1" max="200" value="32" required title="Default total seats" />
+            </div>
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="defApplyUpcoming" type="checkbox" checked />
+          <span>Update all upcoming weekend buses now with this opening &amp; closing time</span>
+        </label>
+        <div id="defMsg" class="form-msg"></div>
+        <button class="book-btn" type="submit" id="defSaveBtn">SAVE DEFAULT BOOKING WINDOW</button>
+      </form>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong class="mono" style="font-size:11px;letter-spacing:1.5px">GENERAL WEEKEND BUSES</strong>
+        <button type="button" id="admBusesRefreshBtn" class="mini-btn">Refresh Buses</button>
+      </div>
+      <div id="admGeneralList" class="my-list"><p class="hint">Loading upcoming weekend buses…</p></div>
+
+      <form id="adminGenBusForm" class="admin-panel-box hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">EDIT GENERAL BUS · <span id="genBusTitleDate"></span></strong>
+          <button type="button" id="genBusCancelBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Close</button>
+        </div>
+        <input type="hidden" id="genBusDate" />
+        <div class="two">
+          <label class="fld"><span>DEPARTURE TIME (24h or AM/PM)</span>
+            <input id="genBusTime" required placeholder="21:00" />
+          </label>
+          <label class="fld"><span>TOTAL SEATS</span>
+            <input id="genBusSeats" type="number" min="1" max="200" required />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>FROM LOCATION</span>
+            <input id="genBusFrom" required maxlength="80" />
+          </label>
+          <label class="fld"><span>TO LOCATION</span>
+            <input id="genBusTo" required maxlength="80" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>BOOKING OPENS AT</span>
+            <input id="genBusOpens" type="datetime-local" required />
+          </label>
+          <label class="fld"><span>BOOKING CLOSES AT</span>
+            <input id="genBusCloses" type="datetime-local" required />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
+            <input id="genBusFare" type="number" min="0" step="1" value="0" />
+          </label>
+          <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
+            <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="genBusDisabled" type="checkbox" />
+          <span>Disable this weekend bus (mark NOT OPERATING)</span>
+        </label>
+        <label class="fld"><span>DISABLE REASON (shown if disabled)</span>
+          <input id="genBusReason" maxlength="160" placeholder="e.g. Semester break / Holiday" />
+        </label>
+        <div id="genBusMsg" class="form-msg"></div>
+        <button class="book-btn" type="submit" id="genBusSaveBtn">SAVE GENERAL BUS</button>
+      </form>
+
+      <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong class="mono" style="font-size:11px;letter-spacing:1.5px">SPECIAL / EVENT BUSES &amp; ROUND TRIPS</strong>
+        <button type="button" id="spNewBtn" class="mini-btn" style="border-color:var(--line)">+ New Special Bus</button>
+      </div>
+      <div id="admSpecialList" class="my-list"><p class="hint">Loading special buses…</p></div>
+
+      <form id="adminSpecialBusForm" class="admin-panel-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+          <strong id="spFormHeading" class="mono" style="font-size:11px;letter-spacing:1.5px">ADD SPECIAL / EVENT BUS</strong>
+          <button type="button" id="spResetBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Clear / New</button>
+        </div>
+        <input type="hidden" id="spEditId" />
+        <div class="two">
+          <label class="fld"><span>BUS / EVENT NAME</span>
+            <input id="spName" required maxlength="80" placeholder="e.g. Airport Shuttle / Sports Fest" />
+          </label>
+          <label class="fld"><span>PURPOSE (shown on card &amp; receipt)</span>
+            <input id="spPurpose" maxlength="100" placeholder="e.g. Inter-IISER Sports / Convocation" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>SERVICE DATE</span>
+            <input id="spDate" type="date" required />
+          </label>
+          <label class="fld"><span>DEPARTURE TIME</span>
+            <input id="spTime" required placeholder="14:30 or 2:30 PM" value="09:00" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>FROM LOCATION</span>
+            <input id="spFrom" required maxlength="80" placeholder="IISER Thiruvananthapuram" />
+          </label>
+          <label class="fld"><span>TO LOCATION</span>
+            <input id="spTo" required maxlength="80" placeholder="Trivandrum Airport / Central" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>TOTAL SEATS</span>
+            <input id="spSeats" type="number" min="1" max="200" value="32" required />
+          </label>
+          <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
+            <input id="spFare" type="number" min="0" step="1" value="0" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>BOOKING OPENS AT (blank = immediate)</span>
+            <input id="spOpens" type="datetime-local" />
+          </label>
+          <label class="fld"><span>BOOKING CLOSES AT (blank = departure)</span>
+            <input id="spCloses" type="datetime-local" />
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>NOTES / PAYMENT INFO (optional)</span>
+            <input id="spNotes" maxlength="200" placeholder="e.g. Pay Rs.100 at boarding / UPI at gate" />
+          </label>
+          <label class="fld"><span>CUSTOM SERVICE ID (blank = auto)</span>
+            <input id="spCustomId" maxlength="64" placeholder="Auto-generated if blank" />
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="spDisabled" type="checkbox" />
+          <span>Disable this special bus</span>
+        </label>
+        <label class="fld"><span>DISABLE REASON (optional)</span>
+          <input id="spReason" maxlength="160" placeholder="Shown on card if disabled" />
+        </label>
+
+        <div id="spRoundTripToggleWrap">
+          <label class="check-row">
+            <input id="spRoundTrip" type="checkbox" />
+            <span><strong>Round Trip:</strong> Also create paired Return Bus</span>
+          </label>
+        </div>
+        <div id="spReturnBox" class="admin-panel-box hidden" style="margin-top:8px;background:#fff">
+          <strong class="mono" style="font-size:10.5px;letter-spacing:1.5px;color:var(--amber)">RETURN LEG DETAILS</strong>
+          <div class="two">
+            <label class="fld"><span>RETURN BUS NAME</span>
+              <input id="spRetName" maxlength="80" placeholder="e.g. Airport Shuttle (Return)" />
+            </label>
+            <label class="fld"><span>RETURN DATE</span>
+              <input id="spRetDate" type="date" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN DEPARTURE TIME</span>
+              <input id="spRetTime" placeholder="18:00" value="18:00" />
+            </label>
+            <label class="fld"><span>RETURN SEATS</span>
+              <input id="spRetSeats" type="number" min="1" max="200" value="32" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN FROM LOCATION</span>
+              <input id="spRetFrom" maxlength="80" />
+            </label>
+            <label class="fld"><span>RETURN TO LOCATION</span>
+              <input id="spRetTo" maxlength="80" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN FARE (₹ · 0 = FREE)</span>
+              <input id="spRetFare" type="number" min="0" step="1" value="0" />
+            </label>
+            <label class="fld"><span>RETURN NOTES (optional)</span>
+              <input id="spRetNotes" maxlength="200" placeholder="Optional return leg notes" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN OPENS AT (blank = immediate)</span>
+              <input id="spRetOpens" type="datetime-local" />
+            </label>
+            <label class="fld"><span>RETURN CLOSES AT (blank = departure)</span>
+              <input id="spRetCloses" type="datetime-local" />
+            </label>
+          </div>
+        </div>
+
+        <div id="spBusMsg" class="form-msg"></div>
+        <button class="book-btn" type="submit" id="spSaveBtn">CREATE SPECIAL BUS</button>
+      </form>
+    </div>
+
+    <!-- TAB 2: GROUP BOOKINGS -->
+    <div id="admTabBookings" class="hidden">
       <div class="adm-filter-bar">
         <input id="admFilterInput" type="search" placeholder="Filter by Ref, Group, Name, Roll No, Email…" />
         <label class="check-row" style="margin:0;white-space:nowrap"><input id="admActiveOnly" type="checkbox" /><span>Active only</span></label>
+        <button type="button" id="admBookingsRefreshBtn" class="mini-btn" style="border-color:var(--line)">Refresh</button>
       </div>
       <div id="admBookingsList" class="my-list"><p class="hint">Loading…</p></div>
+    </div>
+
+    <!-- TAB 3: ADMIN & PRIVILEGED ACCOUNTS -->
+    <div id="admTabAccounts" class="hidden">
+      <p class="hint">Existing privileged accounts are Master Admins. Grant Master Admin (buses + bulk + multi) or Privileged (multi-ticket only) access to @iisertvm.ac.in IDs.</p>
+      <form id="adminPrivForm">
+        <div class="two">
+          <label class="fld"><span>USER IISER EMAIL</span>
+            <input id="admEmail" type="email" required placeholder="user@iisertvm.ac.in" />
+          </label>
+          <label class="fld"><span>ACCOUNT ROLE</span>
+            <select id="admRole">
+              <option value="MASTER_ADMIN">MASTER ADMIN (Full Admin + Bulk)</option>
+              <option value="PRIVILEGED">PRIVILEGED (Multi-ticket only)</option>
+            </select>
+          </label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>MAX TICKETS / BOOKING</span>
+            <input id="admMaxBook" type="number" min="1" max="50" value="5" required />
+          </label>
+          <label class="fld"><span>MAX TICKETS / BUS (0 = bus cap)</span>
+            <input id="admMaxBus" type="number" min="0" max="200" value="10" required />
+          </label>
+        </div>
+        <label class="fld"><span>NOTES (optional)</span>
+          <input id="admNotes" maxlength="160" placeholder="e.g. Council Coordinator / Faculty escort" />
+        </label>
+        <div id="adminFormMsg" class="form-msg"></div>
+        <button class="book-btn" type="submit" id="admSaveBtn">SAVE ACCOUNT PERMISSIONS</button>
+      </form>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+        <strong class="mono" style="font-size:11px;letter-spacing:1.5px">CONFIGURED ACCOUNTS</strong>
+        <button type="button" id="admRefreshBtn" class="mini-btn" style="border-color:var(--line)">Refresh</button>
+      </div>
+      <div id="admAccountsList" class="my-list"><p class="hint">Loading…</p></div>
     </div>
   </section>
 </main>
@@ -183,13 +420,34 @@
 <div id="modal" class="modal hidden">
   <div class="modal-card">
     <h3 id="modalTitle"></h3>
-    <p id="modalBody"></p>
-    <button id="modalCopyBtn" type="button" class="mini-btn hidden" style="width:100%;margin-top:8px;border-color:var(--line)">📋 COPY FOR WHATSAPP</button>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button id="modalCopyBtn" type="button" class="mini-btn hidden">Copy Slip</button>
+      <button id="modalPrintBtn" type="button" class="mini-btn hidden">Print / Save PDF</button>
+    </div>
     <button id="modalClose" class="book-btn">DONE</button>
   </div>
 </div>
+<div id="manifestModal" class="modal hidden">
+  <div class="modal-card" style="max-width:680px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
+      <div>
+        <h3 id="manifestTitle" style="margin:0">Trip Manifest</h3>
+        <div id="manifestMeta" class="hint" style="margin:3px 0 0"></div>
+      </div>
+      <span id="manifestStatusPill" class="pill CONFIRMED">LIVE</span>
+    </div>
+    <div class="modal-actions" style="margin-bottom:10px">
+      <button id="manCopyBtn" type="button" class="mini-btn">Copy WhatsApp</button>
+      <button id="manCsvBtn" type="button" class="mini-btn">Download CSV</button>
+      <button id="manEmailBtn" type="button" class="mini-btn solid">Archive &amp; Mail SWC</button>
+    </div>
+    <div id="manifestBody"></div>
+    <button id="manifestCloseBtn" class="book-btn" style="margin-top:12px">CLOSE</button>
+  </div>
+</div>
 <div id="rosterModal" class="modal hidden">
-  <div class="modal-card" style="max-width:520px">
+  <div class="modal-card" style="max-width:580px">
     <h3 id="rosterModalTitle">Edit Group Roster</h3>
     <form id="rosterEditForm">
       <input type="hidden" id="rosterRefInput" />
@@ -204,11 +462,11 @@
           <input id="rosterContact2Input" inputmode="tel" pattern="[0-9+\-\s]{8,15}" />
         </label>
       </div>
-      <label class="fld"><span>PRIMARY CONTACT EMAIL (@iisertvm.ac.in, optional)</span>
-        <input id="rosterContactEmailInput" type="email" placeholder="coordinator@iisertvm.ac.in" />
+      <label class="fld"><span>PRIMARY CONTACT EMAIL (optional · any domain)</span>
+        <input id="rosterContactEmailInput" type="email" placeholder="coordinator@email (optional)" />
       </label>
-      <label class="fld"><span>PASTE FINAL LIST TO FILL ROWS (optional)</span>
-        <textarea id="rosterPasteInput" rows="3" placeholder="Paste lines: Name - Roll No"></textarea>
+      <label class="fld"><span>PASTE FINAL LIST TO FILL ROWS (Name - Roll No - Email)</span>
+        <textarea id="rosterPasteInput" rows="3" placeholder="Paste lines: Name - Roll No - Email"></textarea>
       </label>
       <button type="button" id="rosterParseBtn" class="mini-btn" style="margin-bottom:8px">Parse into roster</button>
       <div id="rosterRowsBox" class="bulk-grid"></div>
