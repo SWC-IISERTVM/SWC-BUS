@@ -49,9 +49,9 @@
   <!-- booking -->
   <section>
     <h2 class="sec-t">Book a seat</h2>
-    <p class="hint">Only <strong>@iisertvm.ac.in</strong> IDs via Google sign-in. One booking per email per bus. No seat choice — first-come, first-served.</p>
+    <p class="hint"><strong>Weekend Night Bus:</strong> @iisertvm.ac.in accounts only. <strong>Special / Event Buses:</strong> external Google / Gmail accounts allowed with visitor details. First-come, first-served.</p>
     <div id="gBtnWrap"></div>
-    <p id="authGate" class="auth-gate">🔒 Please sign in with Google above to book. Your IISER email is filled automatically — typing is disabled.</p>
+    <p id="authGate" class="auth-gate">🔒 Sign in with Google above to book. Your email is filled automatically from Google — typing is disabled.</p>
     <form id="bookForm" autocomplete="on">
       <label class="fld"><span>BUS</span>
         <select id="fService" required></select>
@@ -71,9 +71,24 @@
         <label class="fld"><span>FULL NAME</span>
           <input id="fName" required maxlength="60" placeholder="e.g. John Doe" />
         </label>
-        <label class="fld"><span>PHONE</span>
+        <label class="fld"><span>PHONE (CONTACT DETAIL)</span>
           <input id="fPhone" required inputmode="tel" pattern="[0-9+\-\s]{8,15}" placeholder="10-digit mobile" />
         </label>
+        <div id="externalGuestFields" class="admin-panel-box hidden" style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+            <strong class="mono" style="font-size:10.5px;letter-spacing:1.2px">EXTERNAL VISITOR DETAILS</strong>
+            <span class="bus-tag">SPECIAL BUS ONLY</span>
+          </div>
+          <label class="fld"><span>ASSOCIATION / SCHOOL / COLLEGE / ORGANIZATION</span>
+            <input id="fAssociation" maxlength="100" placeholder="e.g. KV Trivandrum / IISER Bhopal / Guest" />
+          </label>
+          <label class="fld"><span>WHY ARE YOU IN CAMPUS? (PURPOSE OF VISIT)</span>
+            <input id="fCampusPurpose" maxlength="160" placeholder="e.g. School Science Visit / Workshop / Conference / Meet" />
+          </label>
+          <label class="fld"><span>REGISTRATION / ID NUMBER (if School, College, or Event)</span>
+            <input id="fRegNo" maxlength="48" placeholder="School Reg No / Roll No / Event ID (optional)" />
+          </label>
+        </div>
       </div>
       <div id="multiPassengerFields" class="hidden">
         <div id="attendeeList" class="attendee-list"></div>
@@ -120,10 +135,10 @@
         </div>
         <div id="bulkRosterList" class="bulk-grid"></div>
       </div>
-      <label class="fld"><span>IISER EMAIL · LOCKED TO GOOGLE LOGIN 🔒</span>
+      <label class="fld"><span>SIGNED-IN EMAIL · LOCKED TO GOOGLE LOGIN 🔒</span>
         <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" />
       </label>
-      <p class="hint lock-note">🔒 Email cannot be typed — it is taken only from your verified Google sign-in and must end with <strong>@iisertvm.ac.in</strong>.</p>
+      <p class="hint lock-note">🔒 Email cannot be typed — it is taken only from your verified Google sign-in. External Gmail IDs can book Special Buses.</p>
       <div id="formMsg" class="form-msg"></div>
       <button class="book-btn" type="submit" id="bookBtn">BOOK SEAT →</button>
       <p class="hint">Full bus? You'll be offered the waitlist — if someone cancels, #1 is auto-confirmed &amp; emailed by <strong>SWC.IISER.TVM</strong>.</p>
@@ -144,9 +159,31 @@
   <section id="adminSec" class="hidden">
     <h2 class="sec-t">Master Admin Control</h2>
     <div class="priv-tabs" style="margin-bottom:14px">
+      <button type="button" id="admTabLiveBtn" class="mini-btn">Live Feed</button>
       <button type="button" id="admTabBusesBtn" class="mini-btn solid">Manage Buses</button>
       <button type="button" id="admTabBookingsBtn" class="mini-btn">Group Bookings</button>
       <button type="button" id="admTabAccountsBtn" class="mini-btn">Admin &amp; Privileged Accounts</button>
+    </div>
+
+    <!-- TAB 0: LIVE PASSENGER FEED -->
+    <div id="admTabLive" class="hidden">
+      <div class="adm-filter-bar" style="margin-top:0">
+        <select id="admLiveService" style="flex:1;min-width:180px;padding:9px 11px;border:2.5px solid var(--line);border-radius:9px;background:#fff;font-family:var(--sans);font-size:13.5px;font-weight:600">
+          <option value="">All Upcoming &amp; Recent Buses</option>
+        </select>
+        <input id="admLiveFilter" type="search" placeholder="Filter by Name, Email, Association, Reg No, ID…" />
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0">
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <label class="check-row" style="margin:0"><input id="admLiveActiveOnly" type="checkbox" checked /><span>Confirmed &amp; Waitlist only</span></label>
+          <label class="check-row" style="margin:0"><input id="admLiveAuto" type="checkbox" checked /><span>Auto-refresh (15s)</span></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span id="admLiveMeta" class="id mono"></span>
+          <button type="button" id="admLiveRefreshBtn" class="mini-btn">Refresh Now</button>
+        </div>
+      </div>
+      <div id="admLiveList" class="my-list"><p class="hint">Loading live bookings…</p></div>
     </div>
 
     <!-- TAB 1: MANAGE BUSES (GENERAL WEEKEND + SPECIAL & ROUND-TRIP) -->
@@ -307,6 +344,10 @@
           </label>
         </div>
         <label class="check-row">
+          <input id="spAllowExternal" type="checkbox" checked />
+          <span>Allow external Google / Gmail bookings (requires Association, Visit Purpose &amp; Contact)</span>
+        </label>
+        <label class="check-row">
           <input id="spDisabled" type="checkbox" />
           <span>Disable this special bus</span>
         </label>
@@ -439,10 +480,15 @@
       <span id="manifestStatusPill" class="pill CONFIRMED">LIVE</span>
     </div>
     <div class="modal-actions" style="margin-bottom:10px">
+      <button id="manRefreshBtn" type="button" class="mini-btn">Refresh</button>
       <button id="manCopyBtn" type="button" class="mini-btn">Copy WhatsApp</button>
       <button id="manCsvBtn" type="button" class="mini-btn">Download CSV</button>
       <button id="manEmailBtn" type="button" class="mini-btn solid">Archive &amp; Mail SWC</button>
     </div>
+    <label class="check-row" style="margin:-2px 0 8px">
+      <input id="manAutoRefresh" type="checkbox" checked />
+      <span>Auto-refresh manifest every 15s while open</span>
+    </label>
     <div id="manifestBody"></div>
     <button id="manifestCloseBtn" class="book-btn" style="margin-top:12px">CLOSE</button>
   </div>

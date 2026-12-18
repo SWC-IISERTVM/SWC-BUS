@@ -14,10 +14,16 @@
   let bulkRows = Array.from({ length: 5 }, () => ({ name: "", rollNo: "", email: "" }));
   let lastMyBookings = [];
   let lastAdminBookings = [];
+  let lastLiveBookings = [];
   let lastAdminBuses = { general: [], specials: [] };
   let lastModalCopyText = "";
   let lastAutoRefreshAt = 0;
   let admActiveTab = "buses";
+  let liveFeedTimer = null;
+  let manifestRefreshTimer = null;
+  let activeManifestSid = "";
+
+  const isIiserUser = () => !!(user && user.email && String(user.email).toLowerCase().trim().endsWith(DOMAIN));
 
   function decodeJwtPayload(token){
     const parts=String(token||"").split(".");
@@ -42,9 +48,9 @@
     user = JSON.parse(sessionStorage.getItem("swc_user") || "null");
     try{localStorage.removeItem("swc_user");}catch(e){}
   } catch(e){ user=null; }
-  // Drop restored sessions that are not IISER or whose Google token already expired
+  // Drop restored sessions whose Google token already expired or lacks an email/token
   try{
-    if(user && (!user.email || !String(user.email).toLowerCase().trim().endsWith(DOMAIN))) user=null;
+    if(user && (!user.email || !String(user.email).includes("@"))) user=null;
     if(user && user.idToken){
       const pay=decodeJwtPayload(user.idToken);
       if(pay.exp && pay.exp*1000 < Date.now()){ clearUserSession(); }
@@ -132,14 +138,17 @@
         : s.available>0?(`${s.waitlistCount? s.waitlistCount+" on waitlist · ":""}Closes ${timeOnly}`)
         :(`All ${s.totalSeats} filled`+(s.waitlistCount?` · ${s.waitlistCount} waiting`:" — join waitlist"));
       const isAdm=!!(user&&user.email&&account.isAdmin);
-      const can=s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming");
-      const btn=s.disabled?"NOT OPERATING":s.window==="upcoming"?(isAdm?"ADMIN PRE-BOOK (OPENS "+esc(s.opensAt)+")":"OPENS "+esc(s.opensAt)):s.window==="closed"?"BOOKING CLOSED":s.available>0?"BOOK THIS BUS":"JOIN WAITLIST";
+      const isExt=!!(user&&user.email&&!isIiserUser());
+      const extBlocked=isExt && (s.kind!=="special" || s.allowExternal===false);
+      const can=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
+      const btn=s.disabled?"NOT OPERATING":extBlocked?"IISER ID ONLY":s.window==="upcoming"?(isAdm?"ADMIN PRE-BOOK (OPENS "+esc(s.opensAt)+")":"OPENS "+esc(s.opensAt)):s.window==="closed"?"BOOKING CLOSED":s.available>0?"BOOK THIS BUS":"JOIN WAITLIST";
       const fareTxt=s.fare&&Number(s.fare)>0?`₹${esc(s.fare)}`:"FREE";
       return `<div class="bus ${s.disabled?"off":""} ${s.available<=0&&!s.disabled?"full":""}">
         <div class="bus-top"><div><div class="bus-day">${title}</div></div>${stamp(s)}</div>
         <div class="bus-badge-row">
           <span class="bus-tag fare">FARE: ${fareTxt}</span>
           ${s.purpose?`<span class="bus-tag purpose">${esc(s.purpose)}</span>`:""}
+          ${s.kind==="special"?`<span class="bus-tag">${s.allowExternal===false?"IISER ONLY":"EXTERNAL OK"}</span>`:""}
         </div>
         <div class="bus-lines">
           <div><span>BUS TIME:</span> <strong>${busTime}</strong></div>
@@ -159,11 +168,13 @@
       });
     });
     const isAdm=!!(user&&user.email&&account.isAdmin);
+    const isExt=!!(user&&user.email&&!isIiserUser());
     const prevSel=$("fService").value;
     $("fService").innerHTML=services.map(s=>{
-      const allowSel=s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming");
+      const extBlocked=isExt && (s.kind!=="special" || s.allowExternal===false);
+      const allowSel=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
       const tag=s.kind==="special"?esc(s.serviceName)+" · ":"";
-      const stTxt=s.disabled?"off":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
+      const stTxt=s.disabled?"off":extBlocked?"IISER ID only":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
       return `<option value="${escAttr(s.serviceId)}" ${allowSel?"":"disabled"}>${tag}${esc(String(s.day||"").slice(0,3))} ${fmtD(s.serviceDate)} — ${stTxt}</option>`;
     }).join("");
     if(prevSel && Array.from($("fService").options||[]).some(o=>o.value===prevSel && !o.disabled)){
@@ -219,7 +230,7 @@
     let bootTries=0;
     const boot=()=>{
       try{
-        google.accounts.id.initialize({client_id:cid,callback:onCred,hd:"iisertvm.ac.in",auto_select:false});
+        google.accounts.id.initialize({client_id:cid,callback:onCred,auto_select:false});
         google.accounts.id.renderButton($("gBtnWrap"),{theme:"outline",size:"large",text:"signin_with",shape:"rectangular"});
         ready=true;
       }catch(e){
@@ -248,33 +259,44 @@
     try{
       const payload=decodeJwtPayload(resp.credential);
       const email=(payload.email||"").toLowerCase().trim();
-      if(payload.hd && payload.hd.toLowerCase()!=="iisertvm.ac.in"){ toast("Only @iisertvm.ac.in IDs can book.","err"); return; }
-      if(!email.endsWith(DOMAIN)){ toast("Only "+DOMAIN+" IDs can book. Signed in as "+email,"err"); return; }
-      if(payload.email_verified===false){ toast("Google email not verified. Use a verified @iisertvm.ac.in ID.","err"); return; }
+      if(!email || !email.includes("@")){ toast("Valid Google email required.","err"); return; }
+      if(payload.email_verified===false){ toast("Google email is not verified. Use a verified Google ID.","err"); return; }
       user={name:payload.name||email.split("@")[0],email,idToken:resp.credential};
       try{sessionStorage.setItem("swc_user",JSON.stringify(user));}catch(e){}
       paintUser();
       if(!$("fName").value&&payload.name) $("fName").value=payload.name;
-      toast("Verified "+email,"ok");
+      toast("Verified "+email+(isIiserUser()?"":" (External Special Bus access)"),"ok");
       loadMy();
       loadAccountContext();
     }catch(e){ toast("Sign-in failed.","err"); }
+  }
+  function syncExternalGuestFields(){
+    const extBox=$("externalGuestFields");
+    if(!extBox) return;
+    const isExt=!!(user && user.email && !isIiserUser() && privMode==="self");
+    extBox.classList.toggle("hidden",!isExt);
+    if($("fAssociation")) $("fAssociation").required=isExt;
+    if($("fCampusPurpose")) $("fCampusPurpose").required=isExt;
   }
   function paintUser(){
     const has=!!(user&&user.email);
     $("loginBtn").classList.toggle("hidden",has);
     $("userChip").classList.toggle("hidden",!has);
     if(has){
+      const extNote = isIiserUser() ? "" : " (External guest — Special Buses only)";
       $("userEmail").textContent=user.email;
       $("fEmail").value=user.email; // auto-fill only, never typed
       $("authGate").classList.add("hidden");
-      $("myAuthHint").textContent="Signed in as "+user.email+" — showing your bookings.";
+      $("myAuthHint").textContent="Signed in as "+user.email+extNote+" — showing your bookings.";
       if(CFG.GOOGLE_CLIENT_ID) $("bookBtn").disabled=false;
     }else{
       account = { isAdmin: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
       privMode = "self";
       lastMyBookings = [];
       lastAdminBookings = [];
+      lastLiveBookings = [];
+      if(liveFeedTimer){ clearInterval(liveFeedTimer); liveFeedTimer=null; }
+      if(manifestRefreshTimer){ clearInterval(manifestRefreshTimer); manifestRefreshTimer=null; }
       $("fEmail").value="";
       $("authGate").classList.remove("hidden");
       $("myAuthHint").textContent="🔒 Sign in with Google above to see / cancel your bookings. Email lookup is disabled — bookings load only from your signed-in ID.";
@@ -282,6 +304,7 @@
       $("bookBtn").disabled=true;
     }
     paintPrivilegedUI();
+    syncExternalGuestFields();
     paintAdminUI();
     if(services.length) render();
   }
@@ -310,6 +333,7 @@
     if(mode==="multi" && !account.isPrivileged) mode="self";
     privMode=mode;
     paintPrivilegedUI();
+    syncExternalGuestFields();
   }
   function parseBulkRosterText(txt){
     const lines=String(txt||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
@@ -546,6 +570,9 @@
       `Booking ID: ${b.bookingId}`,
       b.bookingRef ? `Group Ref: ${b.bookingRef}${b.groupLabel?" ("+b.groupLabel+")":""}` : "",
       `Passenger: ${b.holderName||b.name||""}${b.rollNo?" ("+b.rollNo+")":""}`,
+      b.association ? `Association: ${b.association}` : "",
+      b.campusPurpose ? `Visit Purpose: ${b.campusPurpose}` : "",
+      (b.regNo && b.regNo!==b.rollNo) ? `Reg No: ${b.regNo}` : "",
       `Bus: ${b.serviceName||""} (${b.departure||b.serviceDate||""})`,
       b.purpose ? `Purpose: ${b.purpose}` : "",
       b.route ? `Route: ${b.route}` : "",
@@ -610,6 +637,9 @@
             </div>
           </div>
           <div class="receipt-kv"><span>PASSENGER</span><b>${esc(pName)}</b></div>
+          ${data.association?`<div class="receipt-kv"><span>ASSOCIATION</span><b>${esc(data.association)}</b></div>`:""}
+          ${data.campusPurpose?`<div class="receipt-kv"><span>CAMPUS VISIT</span><b>${esc(data.campusPurpose)}</b></div>`:""}
+          ${(data.regNo && data.regNo!==data.rollNo)?`<div class="receipt-kv"><span>REG / ID NO</span><b>${esc(data.regNo)}</b></div>`:""}
           ${data.bookingRef?`<div class="receipt-kv"><span>GROUP PNR</span><b class="mono">${esc(data.bookingRef)}${data.groupLabel?" ("+esc(data.groupLabel)+")":""}</b></div>`:""}
           ${pMail?`<div class="receipt-kv"><span>EMAIL</span><b>${esc(pMail)}</b></div>`:""}
           ${(data.holderPhone||data.phone)?`<div class="receipt-kv"><span>PHONE</span><b>${esc(data.holderPhone||data.phone)}</b></div>`:""}
@@ -660,7 +690,7 @@
     e.preventDefault();
     const msg=$("formMsg"); msg.className="form-msg"; msg.textContent="";
     if(!user||!user.email||!user.idToken){
-      msg.className="form-msg err"; msg.textContent="Please sign in with your @iisertvm.ac.in Google account first.";
+      msg.className="form-msg err"; msg.textContent="Please sign in with Google first.";
       toast("Google sign-in required.","err");
       return;
     }
@@ -668,7 +698,9 @@
     const svc=services.find(x=>x.serviceId===serviceId) || {};
     const email=user.email.toLowerCase(); // authoritative source — ignore anything in #fEmail
     $("fEmail").value=email; // re-sync in case DevTools tampered with it
-    if(!email.endsWith(DOMAIN)){ msg.className="form-msg err"; msg.textContent="Only "+DOMAIN+" IDs can book. You are signed in as "+email+"."; return; }
+    if((privMode==="bulk"||privMode==="multi") && !isIiserUser()){
+      msg.className="form-msg err"; msg.textContent="Only "+DOMAIN+" accounts can use privileged/bulk booking."; return;
+    }
 
     if(account.isAdmin && privMode==="bulk"){
       syncBulkRosterFromDom();
@@ -747,9 +779,22 @@
     }
 
     const name=$("fName").value.trim(), phone=$("fPhone").value.trim();
+    const isExt=!isIiserUser();
+    if(isExt && (svc.kind!=="special" || svc.allowExternal===false)){
+      msg.className="form-msg err";
+      msg.textContent="External accounts can only book open Special / Event buses.";
+      toast(msg.textContent,"err");
+      return;
+    }
+    const association=isExt&&$("fAssociation")?$("fAssociation").value.trim():"";
+    const campusPurpose=isExt&&$("fCampusPurpose")?$("fCampusPurpose").value.trim():"";
+    const regNo=isExt&&$("fRegNo")?$("fRegNo").value.trim():"";
     $("bookBtn").disabled=true; $("bookBtn").textContent="BOOKING…";
     try{
-      const j=await apiPost({action:"book",serviceId,serviceDate:svc.serviceDate,name,email,phone,idToken:user.idToken});
+      const j=await apiPost({
+        action:"book",serviceId,serviceDate:svc.serviceDate,name,email,phone,
+        association,campusPurpose,regNo,idToken:user.idToken
+      });
       if(!j.ok) throw new Error(j.error);
       msg.className="form-msg ok";
       msg.textContent=j.status==="CONFIRMED" ? ("Booked! Mail sent to "+email) : `All ${svc.totalSeats||""} filled — waitlist #${j.waitlistPosition}`;
@@ -757,9 +802,17 @@
         bookingId:j.bookingId, status:j.status, seatNo:j.seatNo, waitlistPosition:j.waitlistPosition,
         totalSeats:svc.totalSeats, serviceName:j.serviceName||svc.serviceName, serviceDate:j.serviceDate||svc.serviceDate,
         departure:j.departure||svc.departure, route:j.route||svc.route, purpose:j.purpose||svc.purpose,
-        fare:j.fare??svc.fare, notes:j.notes||svc.notes, name, email, phone, bookedBy:"Self"
+        fare:j.fare??svc.fare, notes:j.notes||svc.notes, name, email, phone,
+        association:j.association||association, campusPurpose:j.campusPurpose||campusPurpose, regNo:j.regNo||regNo,
+        rollNo:j.regNo||regNo, bookedBy:"Self"
       });
+      if(isExt){
+        if($("fAssociation")) $("fAssociation").value="";
+        if($("fCampusPurpose")) $("fCampusPurpose").value="";
+        if($("fRegNo")) $("fRegNo").value="";
+      }
       loadServices(); loadMy();
+      if(account.isAdmin && admActiveTab==="live") loadLiveBookings();
     }catch(err){
       msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
       if(/sign-in|token|expired|login/i.test(err.message||"")){ clearUserSession(); paintUser(); }
@@ -1034,19 +1087,104 @@
   if($("admFilterInput")) $("admFilterInput").addEventListener("input",renderFilteredAdminBookings);
   if($("admActiveOnly")) $("admActiveOnly").addEventListener("change",renderFilteredAdminBookings);
 
-  /* admin tabs + bus management + privileged accounts */
+  /* admin tabs + live bookings feed + bus management + privileged accounts */
+  function syncLiveFeedTimer(){
+    if(liveFeedTimer){ clearInterval(liveFeedTimer); liveFeedTimer=null; }
+    const on = !!(account.isAdmin && admActiveTab==="live" && $("admLiveAuto") && $("admLiveAuto").checked);
+    if(on){
+      liveFeedTimer=setInterval(()=>{ if(account.isAdmin && admActiveTab==="live") loadLiveBookings(true); }, 15000);
+    }
+  }
   function setAdminTab(tab){
     admActiveTab=tab;
-    const map={ buses:"admTabBuses", bookings:"admTabBookings", accounts:"admTabAccounts" };
-    const btnMap={ buses:"admTabBusesBtn", bookings:"admTabBookingsBtn", accounts:"admTabAccountsBtn" };
+    const map={ live:"admTabLive", buses:"admTabBuses", bookings:"admTabBookings", accounts:"admTabAccounts" };
+    const btnMap={ live:"admTabLiveBtn", buses:"admTabBusesBtn", bookings:"admTabBookingsBtn", accounts:"admTabAccountsBtn" };
     Object.keys(map).forEach(k=>{
       if($(map[k])) $(map[k]).classList.toggle("hidden",k!==tab);
       if($(btnMap[k])) $(btnMap[k]).classList.toggle("solid",k===tab);
     });
+    if(tab==="live") loadLiveBookings();
+    syncLiveFeedTimer();
   }
+  if($("admTabLiveBtn")) $("admTabLiveBtn").onclick=()=>setAdminTab("live");
   if($("admTabBusesBtn")) $("admTabBusesBtn").onclick=()=>setAdminTab("buses");
   if($("admTabBookingsBtn")) $("admTabBookingsBtn").onclick=()=>setAdminTab("bookings");
   if($("admTabAccountsBtn")) $("admTabAccountsBtn").onclick=()=>setAdminTab("accounts");
+
+  function populateLiveServiceSelect(){
+    const sel=$("admLiveService");
+    if(!sel) return;
+    const prev=sel.value;
+    const allBuses=[...(lastAdminBuses.general||[]), ...(lastAdminBuses.specials||[])];
+    sel.innerHTML=`<option value="">All Upcoming &amp; Recent Buses</option>` + allBuses.map(b=>{
+      const label=`${b.serviceName||"Weekend"} · ${b.serviceDate} ${b.departTime||""} (${b.confirmedCount}/${b.totalSeats})`;
+      return `<option value="${escAttr(b.serviceId)}">${esc(label)}</option>`;
+    }).join("");
+    if(prev && Array.from(sel.options).some(o=>o.value===prev)) sel.value=prev;
+  }
+
+  function renderLiveBookings(){
+    const box=$("admLiveList");
+    if(!box) return;
+    const sidFilter=$("admLiveService")?$("admLiveService").value:"";
+    const q=($("admLiveFilter")?$("admLiveFilter").value:"").trim().toLowerCase();
+    const activeOnly=!!($("admLiveActiveOnly")&&$("admLiveActiveOnly").checked);
+    const filtered=lastLiveBookings.filter(b=>{
+      if(sidFilter && b.serviceId!==sidFilter) return false;
+      if(activeOnly && b.status!=="CONFIRMED" && b.status!=="WAITLIST") return false;
+      if(!q) return true;
+      const hay=[b.bookingId,b.bookingRef,b.name,b.email,b.phone,b.association,b.campusPurpose,b.regNo,b.rollNo,b.groupLabel,b.serviceName,b.serviceDate].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    if(!filtered.length){
+      box.innerHTML=`<p class="hint">No matching bookings yet.</p>`;
+      return;
+    }
+    box.innerHTML=filtered.map((b,idx)=>{
+      const seatTxt=b.status==="CONFIRMED"?`Seat ${esc(b.seatNo)}`:b.status==="WAITLIST"?`WL #${esc(b.waitlistPosition)}`:esc(b.status);
+      const extParts=[b.association, b.campusPurpose, (b.regNo&&b.regNo!==b.rollNo)?("Reg: "+b.regNo):"", b.rollNo].filter(Boolean).join(" · ");
+      const typeTag=b.bookingType==="EXTERNAL" ? ` <span class="bus-tag purpose">EXTERNAL</span>` : (b.bookingType!=="SELF"?` <span class="bus-tag">${esc(b.bookingType)}</span>`:"");
+      return `<div class="ticket-row">
+        <div>
+          <strong>${esc(b.name)}</strong>${typeTag} <span class="id mono">· ${esc(b.bookingId)} (${seatTxt})</span><br>
+          <span class="id">${esc(b.serviceName||"")} · ${esc(b.departure||b.serviceDate||"")} · ${esc(b.email)} · ${esc(b.phone)}</span>
+          ${extParts?`<br><span class="id" style="color:var(--ink)">${esc(extParts)}</span>`:""}
+          ${b.createdAt?`<br><span class="id">Booked: ${esc(b.createdAt)}${b.bookingRef?" · PNR "+esc(b.bookingRef):""}</span>`:""}
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="pill ${escAttr(b.status)}">${esc(b.status)}</span>
+          <button type="button" class="mini-btn live-slip" data-idx="${idx}">Slip</button>
+        </div>
+      </div>`;
+    }).join("");
+    box.querySelectorAll(".live-slip").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        const b=filtered[Number(btn.dataset.idx)];
+        if(b) openStandardReceiptModal("Boarding Receipt", b);
+      });
+    });
+  }
+
+  async function loadLiveBookings(silent){
+    if(!user||!user.idToken||!account.isAdmin) return;
+    const box=$("admLiveList");
+    if(!silent && box && !lastLiveBookings.length) box.innerHTML=`<p class="hint">Loading live bookings…</p>`;
+    try{
+      const sid=$("admLiveService")?$("admLiveService").value:"";
+      const j=await apiPost({action:"admin_recent_bookings",serviceId:sid,email:user.email.toLowerCase(),idToken:user.idToken});
+      if(!j.ok) throw new Error(j.error);
+      lastLiveBookings=j.bookings||[];
+      if($("admLiveMeta")) $("admLiveMeta").textContent="Updated "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+      renderLiveBookings();
+    }catch(e){
+      if(!silent && box) box.innerHTML=`<p class="hint" style="color:var(--red)">⚠️ ${esc(e.message)}</p>`;
+    }
+  }
+  if($("admLiveService")) $("admLiveService").addEventListener("change",()=>loadLiveBookings());
+  if($("admLiveFilter")) $("admLiveFilter").addEventListener("input",renderLiveBookings);
+  if($("admLiveActiveOnly")) $("admLiveActiveOnly").addEventListener("change",renderLiveBookings);
+  if($("admLiveAuto")) $("admLiveAuto").addEventListener("change",syncLiveFeedTimer);
+  if($("admLiveRefreshBtn")) $("admLiveRefreshBtn").onclick=()=>loadLiveBookings();
 
   function openGeneralBusEditor(b){
     if(!$("adminGenBusForm")) return;
@@ -1086,6 +1224,7 @@
     $("spNotes").value="";
     $("spCustomId").value="";
     $("spCustomId").disabled=false;
+    if($("spAllowExternal")) $("spAllowExternal").checked=true;
     $("spDisabled").checked=false;
     $("spReason").value="";
     if($("spRoundTripToggleWrap")) $("spRoundTripToggleWrap").classList.remove("hidden");
@@ -1122,6 +1261,7 @@
     $("spNotes").value=sp.notes||"";
     $("spCustomId").value=sp.serviceId||"";
     $("spCustomId").disabled=true;
+    if($("spAllowExternal")) $("spAllowExternal").checked=(sp.allowExternal!==false);
     $("spDisabled").checked=!!sp.disabled;
     $("spReason").value=sp.disableReason||"";
     if($("spRoundTripToggleWrap")) $("spRoundTripToggleWrap").classList.add("hidden");
@@ -1172,7 +1312,10 @@
       `Route: ${s.route||""}`,
       `Confirmed: ${conf.length}/${s.totalSeats||""}` + (wl.length?` · Waitlist: ${wl.length}`:""),
       "",
-      ...conf.map(p=>`${p.seatNo}. ${p.name}${p.rollNo?" ("+p.rollNo+")":""} · ${p.phone} [${p.bookingId}]`),
+      ...conf.map(p=>{
+        const sub=[p.rollNo, (p.regNo&&p.regNo!==p.rollNo)?("Reg:"+p.regNo):"", p.association, p.campusPurpose].filter(Boolean).join(" · ");
+        return `${p.seatNo}. ${p.name}${sub?" ("+sub+")":""} · ${p.phone} [${p.bookingId}]`;
+      }),
       ...(wl.length ? ["", "WAITLIST:", ...wl.map(p=>`WL#${p.waitlistPos}. ${p.name}${p.rollNo?" ("+p.rollNo+")":""} · ${p.phone} [${p.bookingId}]`)] : [])
     ];
     return lines.join("\n");
@@ -1187,10 +1330,10 @@
       return '"'+sVal.replace(/"/g,'""')+'"';
     };
     const rows=[
-      ["Seat / WL","Status","Booking ID","Group PNR","Name","Roll No","Phone","Email","Booked By","Booked At"],
+      ["Seat / WL","Status","Booking ID","Group PNR","Name","Roll / Reg No","Association","Campus Visit Purpose","Phone","Email","Booked By","Booked At"],
       ...all.map(p=>[
         p.status==="CONFIRMED"?p.seatNo:("WL#"+p.waitlistPos),
-        p.status, p.bookingId, p.bookingRef||"", p.name, p.rollNo||"", p.phone||"", p.email||"", p.bookedBy||"", p.bookedAt||""
+        p.status, p.bookingId, p.bookingRef||"", p.name, p.rollNo||p.regNo||"", p.association||"", p.campusPurpose||"", p.phone||"", p.email||"", p.bookedBy||"", p.bookedAt||""
       ])
     ];
     const csv=rows.map(r=>r.map(csvEsc).join(",")).join("\r\n");
@@ -1202,12 +1345,36 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   }
 
-  async function openManifestModal(serviceId){
+  function syncManifestTimer(){
+    if(manifestRefreshTimer){ clearInterval(manifestRefreshTimer); manifestRefreshTimer=null; }
+    const isOpen = $("manifestModal") && !$("manifestModal").classList.contains("hidden");
+    const on = !!(isOpen && activeManifestSid && $("manAutoRefresh") && $("manAutoRefresh").checked);
+    if(on){
+      manifestRefreshTimer=setInterval(()=>{
+        if($("manifestModal") && !$("manifestModal").classList.contains("hidden") && activeManifestSid){
+          openManifestModal(activeManifestSid, true);
+        } else {
+          clearInterval(manifestRefreshTimer); manifestRefreshTimer=null;
+        }
+      }, 15000);
+    }
+  }
+  function closeManifestModal(){
+    activeManifestSid="";
+    if(manifestRefreshTimer){ clearInterval(manifestRefreshTimer); manifestRefreshTimer=null; }
+    if($("manifestModal")) $("manifestModal").classList.add("hidden");
+  }
+
+  async function openManifestModal(serviceId, silent){
     if(!user||!user.idToken||!account.isAdmin||!$("manifestModal")) return;
-    $("manifestTitle").textContent="Loading manifest…";
-    $("manifestMeta").textContent="";
-    $("manifestBody").innerHTML=`<p class="hint">Fetching passenger roster…</p>`;
-    $("manifestModal").classList.remove("hidden");
+    activeManifestSid=serviceId;
+    if(!silent){
+      $("manifestTitle").textContent="Loading manifest…";
+      $("manifestMeta").textContent="";
+      $("manifestBody").innerHTML=`<p class="hint">Fetching passenger roster…</p>`;
+      $("manifestModal").classList.remove("hidden");
+      syncManifestTimer();
+    }
     try{
       const j=await apiPost({action:"admin_get_manifest",serviceId,email:user.email.toLowerCase(),idToken:user.idToken});
       if(!j.ok) throw new Error(j.error);
@@ -1215,34 +1382,43 @@
       const s=j.service||{};
       const conf=j.confirmed||[];
       const wl=j.waitlist||[];
+      const stampStr=new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
       $("manifestTitle").textContent=`${s.serviceName||"Trip Manifest"} · ${s.serviceDate||""}`;
-      $("manifestMeta").textContent=`${s.route||""} · ${String(s.departure||"").split(" ").pop()} · ${conf.length}/${s.totalSeats||""} Confirmed`+(wl.length?` · ${wl.length} Waitlist`:"");
+      $("manifestMeta").textContent=`${s.route||""} · ${String(s.departure||"").split(" ").pop()} · ${conf.length}/${s.totalSeats||""} Confirmed`+(wl.length?` · ${wl.length} Waitlist`:"")+` · Live @ ${stampStr}`;
       if($("manifestStatusPill")){
         $("manifestStatusPill").textContent=j.finalized?"ARCHIVED":(s.bookingOpen?"LIVE":"CLOSED");
         $("manifestStatusPill").className="pill "+(j.finalized?"CONFIRMED":(s.bookingOpen?"WAITLIST":"CANCELLED"));
       }
       const tableHtml=conf.length
         ? `<div class="manifest-table-wrap"><table class="manifest-table"><thead><tr><th>Seat</th><th>Passenger</th><th>Contact</th><th>Boarding ID</th></tr></thead><tbody>`
-          + conf.map(p=>`<tr>
-            <td class="mono"><b>${esc(p.seatNo)}</b></td>
-            <td><b>${esc(p.name)}</b>${p.rollNo?`<br><span class="id">${esc(p.rollNo)}</span>`:""}</td>
-            <td>${esc(p.phone)}${p.email?`<br><span class="id">${esc(p.email)}</span>`:""}</td>
-            <td class="mono" style="font-size:11px">${esc(p.bookingId)}${p.bookingRef?`<br>${esc(p.bookingRef)}`:""}</td>
-          </tr>`).join("")
+          + conf.map(p=>{
+            const sub=[p.rollNo, (p.regNo&&p.regNo!==p.rollNo)?("Reg: "+p.regNo):"", p.association, p.campusPurpose].filter(Boolean).join(" · ");
+            return `<tr>
+              <td class="mono"><b>${esc(p.seatNo)}</b></td>
+              <td><b>${esc(p.name)}</b>${sub?`<br><span class="id">${esc(sub)}</span>`:""}</td>
+              <td>${esc(p.phone)}${p.email?`<br><span class="id">${esc(p.email)}</span>`:""}</td>
+              <td class="mono" style="font-size:11px">${esc(p.bookingId)}${p.bookingRef?`<br>${esc(p.bookingRef)}`:""}</td>
+            </tr>`;
+          }).join("")
           + `</tbody></table></div>`
         : `<p class="hint">No confirmed passengers yet for this trip.</p>`;
       const wlHtml=wl.length
         ? `<div style="margin-top:12px"><strong class="mono" style="font-size:11px;letter-spacing:1px">WAITLIST (${wl.length})</strong><div class="my-list">`
-          + wl.map(p=>`<div class="ticket-row"><div><b>WL #${esc(p.waitlistPos)} · ${esc(p.name)}</b>${p.rollNo?" ("+esc(p.rollNo)+")":""}<br><span class="id mono">${esc(p.bookingId)} · ${esc(p.phone)}</span></div></div>`).join("")
+          + wl.map(p=>{
+            const sub=[p.rollNo, (p.regNo&&p.regNo!==p.rollNo)?("Reg:"+p.regNo):"", p.association].filter(Boolean).join(" · ");
+            return `<div class="ticket-row"><div><b>WL #${esc(p.waitlistPos)} · ${esc(p.name)}</b>${sub?" ("+esc(sub)+")":""}<br><span class="id mono">${esc(p.bookingId)} · ${esc(p.phone)}</span></div></div>`;
+          }).join("")
           + `</div></div>`
         : "";
       $("manifestBody").innerHTML=tableHtml+wlHtml;
     }catch(err){
-      $("manifestBody").innerHTML=`<p class="hint" style="color:var(--red)">${esc(err.message)}</p>`;
+      if(!silent) $("manifestBody").innerHTML=`<p class="hint" style="color:var(--red)">${esc(err.message)}</p>`;
     }
   }
-  if($("manifestCloseBtn")) $("manifestCloseBtn").onclick=()=>$("manifestModal").classList.add("hidden");
-  if($("manifestModal")) $("manifestModal").addEventListener("click",(e)=>{ if(e.target.id==="manifestModal") $("manifestModal").classList.add("hidden"); });
+  if($("manifestCloseBtn")) $("manifestCloseBtn").onclick=closeManifestModal;
+  if($("manifestModal")) $("manifestModal").addEventListener("click",(e)=>{ if(e.target.id==="manifestModal") closeManifestModal(); });
+  if($("manAutoRefresh")) $("manAutoRefresh").addEventListener("change",syncManifestTimer);
+  if($("manRefreshBtn")) $("manRefreshBtn").onclick=()=>{ if(activeManifestSid) openManifestModal(activeManifestSid); };
   if($("manCopyBtn")) $("manCopyBtn").onclick=()=>{ if(lastManifestData) copyText(formatManifestWhatsApp(lastManifestData)); };
   if($("manCsvBtn")) $("manCsvBtn").onclick=()=>{ if(lastManifestData) downloadManifestCsv(lastManifestData); };
   if($("manEmailBtn")) $("manEmailBtn").onclick=async()=>{
@@ -1289,7 +1465,7 @@
         const fareTxt=b.fare>0?`₹${esc(b.fare)}`:"FREE";
         return `<div class="ticket-row">
           <div>
-            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""}${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
+            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""} <span class="bus-tag">${b.allowExternal===false?"IISER ONLY":"EXTERNAL OK"}</span>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
             <span class="id">${esc(b.serviceId)} · ${esc(b.from)} → ${esc(b.to)} · ${esc(b.confirmedCount)}/${esc(b.totalSeats)} booked${b.waitlistCount?" · "+esc(b.waitlistCount)+" WL":""} · ${fareTxt}</span><br>
             <span class="id">Window: ${b.opensAtInput?esc(b.opensAt):"Immediate"} → ${esc(b.closesAt)}</span>
           </div>
@@ -1379,6 +1555,8 @@
           if($("defFare")) $("defFare").value=String(d.fare??100);
         }
         renderAdminBuses();
+        populateLiveServiceSelect();
+        if(admActiveTab==="live") loadLiveBookings();
       }
     }catch(e){
       accBox.innerHTML=`<p class="hint">⚠️ ${esc(e.message)}</p>`;
@@ -1470,6 +1648,7 @@
         opensAt:$("spOpens").value,
         closesAt:$("spCloses").value,
         notes:$("spNotes").value.trim(),
+        allowExternal:$("spAllowExternal")?$("spAllowExternal").checked:true,
         disabled:$("spDisabled").checked,
         disableReason:$("spReason").value.trim(),
         roundTrip,
