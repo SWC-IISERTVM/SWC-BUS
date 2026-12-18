@@ -347,6 +347,9 @@
           <input id="spAllowExternal" type="checkbox" checked />
           <span>Allow external Google / Gmail bookings (requires Association, Visit Purpose &amp; Contact)</span>
         </label>
+        <label class="fld" id="spExternalLimitWrap"><span>EXTERNAL PARTICIPANT LIMIT (0 = no separate limit)</span>
+          <input id="spExternalLimit" type="number" min="0" max="200" value="0" placeholder="e.g. 10 (0 = up to total seats)" />
+        </label>
         <label class="check-row">
           <input id="spDisabled" type="checkbox" />
           <span>Disable this special bus</span>
@@ -403,6 +406,9 @@
               <input id="spRetCloses" type="datetime-local" />
             </label>
           </div>
+          <label class="fld"><span>RETURN EXTERNAL LIMIT (0 = same as onward / no cap)</span>
+            <input id="spRetExternalLimit" type="number" min="0" max="200" value="0" />
+          </label>
         </div>
 
         <div id="spBusMsg" class="form-msg"></div>

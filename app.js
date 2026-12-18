@@ -139,16 +139,24 @@
         :(`All ${s.totalSeats} filled`+(s.waitlistCount?` · ${s.waitlistCount} waiting`:" — join waitlist"));
       const isAdm=!!(user&&user.email&&account.isAdmin);
       const isExt=!!(user&&user.email&&!isIiserUser());
-      const extBlocked=isExt && (s.kind!=="special" || s.allowExternal===false);
+      const extQuotaFull=isExt && s.kind==="special" && s.allowExternal!==false && Number(s.externalLimit||0)>0 && Number(s.externalRemaining)<=0;
+      const extBlocked=(isExt && (s.kind!=="special" || s.allowExternal===false)) || extQuotaFull;
       const can=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
-      const btn=s.disabled?"NOT OPERATING":extBlocked?"IISER ID ONLY":s.window==="upcoming"?(isAdm?"ADMIN PRE-BOOK (OPENS "+esc(s.opensAt)+")":"OPENS "+esc(s.opensAt)):s.window==="closed"?"BOOKING CLOSED":s.available>0?"BOOK THIS BUS":"JOIN WAITLIST";
+      const btn=s.disabled?"NOT OPERATING":extQuotaFull?"EXTERNAL LIMIT FULL":extBlocked?"IISER ID ONLY":s.window==="upcoming"?(isAdm?"ADMIN PRE-BOOK (OPENS "+esc(s.opensAt)+")":"OPENS "+esc(s.opensAt)):s.window==="closed"?"BOOKING CLOSED":s.available>0?"BOOK THIS BUS":"JOIN WAITLIST";
       const fareTxt=s.fare&&Number(s.fare)>0?`₹${esc(s.fare)}`:"FREE";
+      const extBadge=s.kind==="special"
+        ? (s.allowExternal===false
+            ? `<span class="bus-tag">IISER ONLY</span>`
+            : (Number(s.externalLimit||0)>0
+                ? `<span class="bus-tag">EXT: ${Number(s.externalRemaining)<=0?"FULL":`${esc(s.externalRemaining)}/${esc(s.externalLimit)} LEFT`}</span>`
+                : `<span class="bus-tag">EXTERNAL OK</span>`))
+        : "";
       return `<div class="bus ${s.disabled?"off":""} ${s.available<=0&&!s.disabled?"full":""}">
         <div class="bus-top"><div><div class="bus-day">${title}</div></div>${stamp(s)}</div>
         <div class="bus-badge-row">
           <span class="bus-tag fare">FARE: ${fareTxt}</span>
           ${s.purpose?`<span class="bus-tag purpose">${esc(s.purpose)}</span>`:""}
-          ${s.kind==="special"?`<span class="bus-tag">${s.allowExternal===false?"IISER ONLY":"EXTERNAL OK"}</span>`:""}
+          ${extBadge}
         </div>
         <div class="bus-lines">
           <div><span>BUS TIME:</span> <strong>${busTime}</strong></div>
@@ -171,10 +179,11 @@
     const isExt=!!(user&&user.email&&!isIiserUser());
     const prevSel=$("fService").value;
     $("fService").innerHTML=services.map(s=>{
-      const extBlocked=isExt && (s.kind!=="special" || s.allowExternal===false);
+      const extQuotaFull=isExt && s.kind==="special" && s.allowExternal!==false && Number(s.externalLimit||0)>0 && Number(s.externalRemaining)<=0;
+      const extBlocked=(isExt && (s.kind!=="special" || s.allowExternal===false)) || extQuotaFull;
       const allowSel=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
       const tag=s.kind==="special"?esc(s.serviceName)+" · ":"";
-      const stTxt=s.disabled?"off":extBlocked?"IISER ID only":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
+      const stTxt=s.disabled?"off":extQuotaFull?"external limit full":extBlocked?"IISER ID only":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
       return `<option value="${escAttr(s.serviceId)}" ${allowSel?"":"disabled"}>${tag}${esc(String(s.day||"").slice(0,3))} ${fmtD(s.serviceDate)} — ${stTxt}</option>`;
     }).join("");
     if(prevSel && Array.from($("fService").options||[]).some(o=>o.value===prevSel && !o.disabled)){
@@ -786,6 +795,12 @@
       toast(msg.textContent,"err");
       return;
     }
+    if(isExt && Number(svc.externalLimit||0)>0 && Number(svc.externalRemaining)<=0){
+      msg.className="form-msg err";
+      msg.textContent=`External participant limit (${svc.externalLimit}) reached for this bus. Remaining seats are reserved for IISER accounts.`;
+      toast(msg.textContent,"err");
+      return;
+    }
     const association=isExt&&$("fAssociation")?$("fAssociation").value.trim():"";
     const campusPurpose=isExt&&$("fCampusPurpose")?$("fCampusPurpose").value.trim():"";
     const regNo=isExt&&$("fRegNo")?$("fRegNo").value.trim():"";
@@ -1225,6 +1240,8 @@
     $("spCustomId").value="";
     $("spCustomId").disabled=false;
     if($("spAllowExternal")) $("spAllowExternal").checked=true;
+    if($("spExternalLimit")){ $("spExternalLimit").value="0"; $("spExternalLimit").disabled=false; }
+    if($("spExternalLimitWrap")) $("spExternalLimitWrap").classList.remove("hidden");
     $("spDisabled").checked=false;
     $("spReason").value="";
     if($("spRoundTripToggleWrap")) $("spRoundTripToggleWrap").classList.remove("hidden");
@@ -1240,8 +1257,16 @@
     if($("spRetNotes")) $("spRetNotes").value="";
     if($("spRetOpens")) $("spRetOpens").value="";
     if($("spRetCloses")) $("spRetCloses").value="";
+    if($("spRetExternalLimit")) $("spRetExternalLimit").value="0";
     $("spBusMsg").className="form-msg"; $("spBusMsg").textContent="";
   }
+
+  function syncSpExternalLimitUI(){
+    const allow = $("spAllowExternal") ? $("spAllowExternal").checked : true;
+    if($("spExternalLimitWrap")) $("spExternalLimitWrap").classList.toggle("hidden", !allow);
+    if($("spExternalLimit")) $("spExternalLimit").disabled = !allow;
+  }
+  if($("spAllowExternal")) $("spAllowExternal").addEventListener("change", syncSpExternalLimitUI);
 
   function openSpecialBusEditor(sp){
     resetSpecialBusForm();
@@ -1262,6 +1287,8 @@
     $("spCustomId").value=sp.serviceId||"";
     $("spCustomId").disabled=true;
     if($("spAllowExternal")) $("spAllowExternal").checked=(sp.allowExternal!==false);
+    if($("spExternalLimit")) $("spExternalLimit").value=String(sp.externalLimit||0);
+    syncSpExternalLimitUI();
     $("spDisabled").checked=!!sp.disabled;
     $("spReason").value=sp.disableReason||"";
     if($("spRoundTripToggleWrap")) $("spRoundTripToggleWrap").classList.add("hidden");
@@ -1279,6 +1306,9 @@
     if($("spRetSeats").value==="32" && $("spSeats").value) $("spRetSeats").value=$("spSeats").value;
     if($("spRetFare").value==="0" && $("spFare").value) $("spRetFare").value=$("spFare").value;
     if(!$("spRetOpens").value && $("spOpens").value) $("spRetOpens").value=$("spOpens").value;
+    if($("spRetExternalLimit") && $("spRetExternalLimit").value==="0" && $("spExternalLimit") && $("spExternalLimit").value!=="0"){
+      $("spRetExternalLimit").value=$("spExternalLimit").value;
+    }
   }
   if($("spRoundTrip")) $("spRoundTrip").addEventListener("change",syncReturnBusDefaults);
   if($("spResetBtn")) $("spResetBtn").onclick=resetSpecialBusForm;
@@ -1465,7 +1495,7 @@
         const fareTxt=b.fare>0?`₹${esc(b.fare)}`:"FREE";
         return `<div class="ticket-row">
           <div>
-            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""} <span class="bus-tag">${b.allowExternal===false?"IISER ONLY":"EXTERNAL OK"}</span>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
+            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""} <span class="bus-tag">${b.allowExternal===false?"IISER ONLY":(b.externalLimit>0?`EXT: ${esc(b.externalCount||0)}/${esc(b.externalLimit)}`:"EXTERNAL OK")}</span>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
             <span class="id">${esc(b.serviceId)} · ${esc(b.from)} → ${esc(b.to)} · ${esc(b.confirmedCount)}/${esc(b.totalSeats)} booked${b.waitlistCount?" · "+esc(b.waitlistCount)+" WL":""} · ${fareTxt}</span><br>
             <span class="id">Window: ${b.opensAtInput?esc(b.opensAt):"Immediate"} → ${esc(b.closesAt)}</span>
           </div>
@@ -1649,6 +1679,7 @@
         closesAt:$("spCloses").value,
         notes:$("spNotes").value.trim(),
         allowExternal:$("spAllowExternal")?$("spAllowExternal").checked:true,
+        externalLimit:$("spExternalLimit")?Number($("spExternalLimit").value||0):0,
         disabled:$("spDisabled").checked,
         disableReason:$("spReason").value.trim(),
         roundTrip,
@@ -1667,6 +1698,8 @@
           fare:Number($("spRetFare").value||0),
           opensAt:$("spRetOpens").value||$("spOpens").value,
           closesAt:$("spRetCloses").value,
+          allowExternal:$("spAllowExternal")?$("spAllowExternal").checked:true,
+          externalLimit:($("spRetExternalLimit")&&Number($("spRetExternalLimit").value||0)>0)?Number($("spRetExternalLimit").value):($("spExternalLimit")?Number($("spExternalLimit").value||0):0),
           notes:$("spRetNotes").value.trim()
         };
       }
