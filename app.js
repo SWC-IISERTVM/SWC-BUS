@@ -1744,6 +1744,13 @@
     }
   });
 
+  const openTermsModal = () => { if($("termsModal")) $("termsModal").classList.remove("hidden"); };
+  const closeTermsModal = () => { if($("termsModal")) $("termsModal").classList.add("hidden"); };
+  if($("openTermsBookBtn")) $("openTermsBookBtn").onclick = openTermsModal;
+  if($("openTermsFootBtn")) $("openTermsFootBtn").onclick = openTermsModal;
+  if($("termsCloseBtn")) $("termsCloseBtn").onclick = closeTermsModal;
+  if($("termsModal")) $("termsModal").addEventListener("click",(e)=>{ if(e.target.id==="termsModal") closeTermsModal(); });
+
   initAuth(); loadServices();
   if(user&&user.email){ loadMy(); loadAccountContext(); }
 })();

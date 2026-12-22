@@ -831,6 +831,43 @@ section{
 .manifest-table tr:nth-child(even) td{background:var(--surface-alt)}
 .manifest-table tr:last-child td{border-bottom:none}
 
+/* Terms & Conditions link, footer & modal */
+.link-btn{
+  background:none;
+  border:0;
+  padding:0;
+  font:inherit;
+  font-weight:700;
+  color:var(--ink);
+  text-decoration:underline;
+  cursor:pointer;
+}
+.link-btn:hover{color:var(--pink)}
+.portal-foot{
+  background:var(--surface);
+  border:3px solid var(--line);
+  border-radius:14px;
+  box-shadow:5px 5px 0 var(--line);
+  padding:12px 16px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.terms-notice{
+  background:var(--amber-bg);
+  border:2.5px dashed var(--line);
+  border-radius:11px;
+  padding:11px 13px;
+  font-size:12.5px;
+  line-height:1.55;
+  margin-bottom:12px;
+}
+.terms-body{font-size:13px;line-height:1.55;color:var(--ink)}
+.terms-body h4{margin:12px 0 5px;font-size:13.5px;font-weight:800;color:var(--ink)}
+.terms-body ul{margin:0;padding-left:18px;display:grid;gap:4px}
+
 @media print{
   body{background:#fff!important}
   body>*:not(#modal){display:none!important}

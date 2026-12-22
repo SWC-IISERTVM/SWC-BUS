@@ -141,7 +141,7 @@
       <p class="hint lock-note">🔒 Email cannot be typed — it is taken only from your verified Google sign-in. External Gmail IDs can book Special Buses.</p>
       <div id="formMsg" class="form-msg"></div>
       <button class="book-btn" type="submit" id="bookBtn">BOOK SEAT →</button>
-      <p class="hint">Full bus? You'll be offered the waitlist — if someone cancels, #1 is auto-confirmed &amp; emailed by <strong>SWC.IISER.TVM</strong>.</p>
+      <p class="hint">Full bus? You'll be offered the waitlist — if someone cancels, #1 is auto-confirmed &amp; emailed by <strong>SWC.IISER.TVM</strong>. By booking, you agree to the <button type="button" id="openTermsBookBtn" class="link-btn">Terms &amp; Conditions</button>.</p>
     </form>
   </section>
 
@@ -463,6 +463,11 @@
       <div id="admAccountsList" class="my-list"><p class="hint">Loading…</p></div>
     </div>
   </section>
+
+  <footer class="portal-foot">
+    <span>Shuttle Service Portal · IISER Thiruvananthapuram</span>
+    <button type="button" id="openTermsFootBtn" class="mini-btn" style="border-color:var(--line)">Terms &amp; Conditions</button>
+  </footer>
 </main>
 
 <div id="modal" class="modal hidden">
@@ -531,6 +536,54 @@
     </form>
   </div>
 </div>
+<!-- Terms & Conditions modal -->
+<div id="termsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
+  <div class="modal-card" style="max-width:640px">
+    <h3 id="termsTitle">Terms &amp; Conditions — Shuttle Service Portal</h3>
+    <p class="mono" style="font-size:11px;opacity:.7;margin-top:4px">IISER Thiruvananthapuram · Managed by Student Welfare Council (SWC)</p>
+    <div class="terms-notice">
+      <strong>Important Notice:</strong> All shuttle timings are indicative and not guaranteed. Traffic, weather, roadblocks, vehicle availability, and unforeseen operational requirements may cause delays or schedule changes. Please allow sufficient buffer time before trains, flights, exams, or time-sensitive commitments.
+    </div>
+    <div class="terms-body">
+      <h4>1. Services &amp; Eligibility</h4>
+      <ul>
+        <li>Weekend Night Shuttle bookings require a valid <code>@iisertvm.ac.in</code> Google sign-in.</li>
+        <li>Special Bus services are open to IISER TVM members and, where enabled for an event, permitted external guests with required visitor details.</li>
+      </ul>
+      <h4>2. Bookings, Seating &amp; Waitlist</h4>
+      <ul>
+        <li>Bookings are confirmed strictly on a first-come, first-served basis within the notified booking window.</li>
+        <li>Standard users are limited to one active booking per email per bus unless granted privileged or bulk booking access by an administrator.</li>
+        <li>Waitlisted bookings are promoted automatically in queue order if a confirmed seat is cancelled; waitlist status does not guarantee a seat.</li>
+      </ul>
+      <h4>3. Tentative Timings &amp; Delays</h4>
+      <ul>
+        <li>Published departure times, routes, and journey durations are tentative estimates only.</li>
+        <li>Passengers are responsible for keeping adequate buffer time for onward travel, examinations, appointments, and events.</li>
+      </ul>
+      <h4>4. Boarding &amp; Cancellations</h4>
+      <ul>
+        <li>Passengers must reach the designated boarding point before departure with their Booking ID and valid Institute or Government photo ID.</li>
+        <li>Unclaimed seats may be forfeited at departure. Passengers should cancel promptly on the portal if unable to travel so waitlisted passengers can be accommodated.</li>
+      </ul>
+      <h4>5. Special Bus &amp; Group Requests</h4>
+      <ul>
+        <li>Special buses and group bookings depend on vehicle availability, external vendor coordination, and prior approval, and may carry separate fares or external guest limits.</li>
+      </ul>
+      <h4>6. Role of SWC &amp; Limitations</h4>
+      <ul>
+        <li>The Student Welfare Council (SWC) coordinates scheduling and portal bookings; day-to-day vehicle operation is handled by the designated transport team and service providers.</li>
+        <li>To the extent permitted by applicable law, SWC, the Institute administration, and the transport team are not liable for delays, route changes, or cancellations caused by circumstances beyond reasonable control (including traffic, weather, road closures, emergencies, or vendor disruptions).</li>
+      </ul>
+      <h4>7. Acceptance</h4>
+      <p>By requesting, booking, or boarding through the <strong>Shuttle Service Portal</strong>, passengers confirm that they have read and agree to these Terms &amp; Conditions and accept the tentative nature of shuttle schedules.</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="termsCloseBtn" class="book-btn">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="toasts"></div>
 
 <script src="config.js"></script>
