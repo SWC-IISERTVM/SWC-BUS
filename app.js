@@ -703,6 +703,14 @@
       toast("Google sign-in required.","err");
       return;
     }
+    if($("fTermsAgree") && !$("fTermsAgree").checked){
+      msg.className="form-msg err";
+      msg.textContent="Please accept the Terms & Conditions to continue.";
+      toast(msg.textContent,"err");
+      $("fTermsAgree").focus();
+      return;
+    }
+    const termsAcceptedAt=new Date().toISOString();
     const serviceId=$("fService").value;
     const svc=services.find(x=>x.serviceId===serviceId) || {};
     const email=user.email.toLowerCase(); // authoritative source — ignore anything in #fEmail
@@ -729,7 +737,7 @@
         const j=await apiPost({
           action:"admin_bulk_book", serviceId, serviceDate:svc.serviceDate,
           seatCount, groupLabel, contact1, contact2, contactEmail, allowPlaceholders, passengers,
-          email, idToken:user.idToken
+          termsAccepted:true, termsAcceptedAt, email, idToken:user.idToken
         });
         if(!j.ok) throw new Error(j.error);
         msg.className="form-msg ok"; msg.textContent=j.message;
@@ -743,6 +751,7 @@
         if($("bulkCount")) $("bulkCount").value="5";
         if($("bulkPaste")) $("bulkPaste").value="";
         if($("bulkParseInfo")) $("bulkParseInfo").textContent="";
+        if($("fTermsAgree")) $("fTermsAgree").checked=false;
         loadServices(); loadMy();
         loadAdminData();
       }catch(err){
@@ -765,7 +774,7 @@
       }));
       $("bookBtn").disabled=true; $("bookBtn").textContent="BOOKING…";
       try{
-        const j=await apiPost({action:"book_privileged",serviceId,serviceDate:svc.serviceDate,attendees:cleaned,email,idToken:user.idToken});
+        const j=await apiPost({action:"book_privileged",serviceId,serviceDate:svc.serviceDate,attendees:cleaned,termsAccepted:true,termsAcceptedAt,email,idToken:user.idToken});
         if(!j.ok) throw new Error(j.error);
         msg.className="form-msg ok"; msg.textContent=`Booked ${j.totalTickets} ticket(s) · Ref ${j.bookingRef}`;
         openStandardReceiptModal("Group Booking Receipt ✅", {
@@ -775,6 +784,7 @@
           bookedBy:email, tickets:j.tickets
         });
         attendees=[{name:"",phone:"",email:"",notes:""}];
+        if($("fTermsAgree")) $("fTermsAgree").checked=false;
         loadServices(); loadMy();
         if(account.isAdmin) loadAdminData();
       }catch(err){
@@ -808,7 +818,7 @@
     try{
       const j=await apiPost({
         action:"book",serviceId,serviceDate:svc.serviceDate,name,email,phone,
-        association,campusPurpose,regNo,idToken:user.idToken
+        association,campusPurpose,regNo,termsAccepted:true,termsAcceptedAt,idToken:user.idToken
       });
       if(!j.ok) throw new Error(j.error);
       msg.className="form-msg ok";
@@ -826,6 +836,7 @@
         if($("fCampusPurpose")) $("fCampusPurpose").value="";
         if($("fRegNo")) $("fRegNo").value="";
       }
+      if($("fTermsAgree")) $("fTermsAgree").checked=false;
       loadServices(); loadMy();
       if(account.isAdmin && admActiveTab==="live") loadLiveBookings();
     }catch(err){

@@ -139,9 +139,13 @@
         <input id="fEmail" type="email" readonly tabindex="-1" placeholder="Sign in with Google to auto-fill" />
       </label>
       <p class="hint lock-note">🔒 Email cannot be typed — it is taken only from your verified Google sign-in. External Gmail IDs can book Special Buses.</p>
+      <label class="check-row terms-check">
+        <input id="fTermsAgree" type="checkbox" required />
+        <span>I have read and agree to the <button type="button" id="openTermsBookBtn" class="link-btn">Terms &amp; Conditions</button> (including tentative timings &amp; no-guarantee notice).</span>
+      </label>
       <div id="formMsg" class="form-msg"></div>
       <button class="book-btn" type="submit" id="bookBtn">BOOK SEAT →</button>
-      <p class="hint">Full bus? You'll be offered the waitlist — if someone cancels, #1 is auto-confirmed &amp; emailed by <strong>SWC.IISER.TVM</strong>. By booking, you agree to the <button type="button" id="openTermsBookBtn" class="link-btn">Terms &amp; Conditions</button>.</p>
+      <p class="hint">Full bus? You'll be offered the waitlist — if someone cancels, #1 is auto-confirmed &amp; emailed by <strong>SWC.IISER.TVM</strong>.</p>
     </form>
   </section>
 

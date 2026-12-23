@@ -843,6 +843,8 @@ section{
   cursor:pointer;
 }
 .link-btn:hover{color:var(--pink)}
+.terms-check{align-items:flex-start;line-height:1.45;margin:10px 0 6px}
+.terms-check input{flex-shrink:0;margin-top:2px}
 .portal-foot{
   background:var(--surface);
   border:3px solid var(--line);
