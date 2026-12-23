@@ -710,7 +710,6 @@
       $("fTermsAgree").focus();
       return;
     }
-    const termsAcceptedAt=new Date().toISOString();
     const serviceId=$("fService").value;
     const svc=services.find(x=>x.serviceId===serviceId) || {};
     const email=user.email.toLowerCase(); // authoritative source — ignore anything in #fEmail
@@ -737,7 +736,7 @@
         const j=await apiPost({
           action:"admin_bulk_book", serviceId, serviceDate:svc.serviceDate,
           seatCount, groupLabel, contact1, contact2, contactEmail, allowPlaceholders, passengers,
-          termsAccepted:true, termsAcceptedAt, email, idToken:user.idToken
+          termsAccepted:true, email, idToken:user.idToken
         });
         if(!j.ok) throw new Error(j.error);
         msg.className="form-msg ok"; msg.textContent=j.message;
@@ -774,7 +773,7 @@
       }));
       $("bookBtn").disabled=true; $("bookBtn").textContent="BOOKING…";
       try{
-        const j=await apiPost({action:"book_privileged",serviceId,serviceDate:svc.serviceDate,attendees:cleaned,termsAccepted:true,termsAcceptedAt,email,idToken:user.idToken});
+        const j=await apiPost({action:"book_privileged",serviceId,serviceDate:svc.serviceDate,attendees:cleaned,termsAccepted:true,email,idToken:user.idToken});
         if(!j.ok) throw new Error(j.error);
         msg.className="form-msg ok"; msg.textContent=`Booked ${j.totalTickets} ticket(s) · Ref ${j.bookingRef}`;
         openStandardReceiptModal("Group Booking Receipt ✅", {
@@ -818,7 +817,7 @@
     try{
       const j=await apiPost({
         action:"book",serviceId,serviceDate:svc.serviceDate,name,email,phone,
-        association,campusPurpose,regNo,termsAccepted:true,termsAcceptedAt,idToken:user.idToken
+        association,campusPurpose,regNo,termsAccepted:true,idToken:user.idToken
       });
       if(!j.ok) throw new Error(j.error);
       msg.className="form-msg ok";
