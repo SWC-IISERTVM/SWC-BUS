@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🚌 SWC Bus Slip — IISER Thiruvananthapuram
+# 🚌 Shuttle Service Portal (`SWC-BUS`) — IISER Thiruvananthapuram
 
-Shuttle bus booking portal for the **Student Welfare Council (SWC), IISER Thiruvananthapuram** — weekend night bus (**Thampanoor Bus Stand → IISER TVM, 9:00 PM IST, ₹100**) and special / exam / event shuttles.
+Shuttle bus booking portal for the **Student Welfare Council (SWC), IISER Thiruvananthapuram** — weekend night shuttle (**Thampanoor Bus Stand → IISER TVM, 9:00 PM IST, ₹100**) and special / event / round-trip shuttles.
 
 [![Live Portal](https://img.shields.io/badge/Live_Portal-GitHub_Pages-00a6a6?style=for-the-badge&logo=githubpages&logoColor=white)](https://swc-iisertvm.github.io/SWC-BUS/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-1a1a1a?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)
@@ -12,7 +12,7 @@ Shuttle bus booking portal for the **Student Welfare Council (SWC), IISER Thiruv
 
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=191712)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=1a1a1a)
 ![Google Sign-In](https://img.shields.io/badge/Google_Identity_Services-OAuth2-4285F4?style=for-the-badge&logo=google&logoColor=white)
 ![Google Apps Script](https://img.shields.io/badge/Google_Apps_Script-Backend_API-4285F4?style=for-the-badge&logo=google&logoColor=white)
 ![Google Sheets](https://img.shields.io/badge/Google_Sheets-Database-34A853?style=for-the-badge&logo=googlesheets&logoColor=white)
@@ -32,8 +32,13 @@ flowchart LR
     FE -->|GET / POST JSON| GAS["Google Apps Script\n(Code.gs · LockService)"]
     GAS -->|Verify Token & Domain Rules| OAUTH["Google tokeninfo\n(Weekend: IISER only · Special: Configurable)"]
     GAS --> GS["Google Sheets\n(Bookings · ServiceControl · SpecialServices ·\nPrivilegedAccounts · AdminAuditLog ·\nTrip-* · TripManifests)"]
-    GAS --> MAIL["GmailApp\n(Boarding Passes · Waitlist · Cancellations ·\nClose-of-Booking Manifests)"]
+    GAS --> MAIL["GmailApp\n(Boarding Passes · Waitlist · Reschedules ·\nCancellations · Close-of-Booking Manifests)"]
 ```
+
+### Data & Request Flow
+1. **Authentication:** Users sign in with Google Identity Services (`idToken`); `Code.gs` verifies every write and private read against `oauth2.googleapis.com/tokeninfo` (never trusting client-supplied emails).
+2. **Concurrency & Seat Safety:** Booking, cancellation, waitlist promotion, fleet conflict validation, and rescheduling execute inside `LockService.getScriptLock()` to prevent double-booking.
+3. **Automation:** A 5-minute Apps Script trigger (`runMaintenance`) creates upcoming `ServiceControl` weekend rows, archives closed trips into `TripManifests` + emails SWC, and cleans up expired day-of-trip `Trip-*` tabs.
 
 ---
 
@@ -42,21 +47,31 @@ flowchart LR
 - **Google Sign-In & Role-Based Domain Access:**
   - **Weekend Night Buses:** Strictly restricted to verified `@iisertvm.ac.in` accounts.
   - **Special / Event Buses:** Supports `@iisertvm.ac.in` accounts and (when enabled) external Google / Gmail guests with required visitor details (**Association / School / Org**, **Campus Visit Purpose**, **Contact Phone**, and optional **Reg / ID No**) plus configurable per-bus **External Participant Quota Limits**.
-- **Weekend, Special & Round-Trip Shuttles:**
+- **5-Bus Fleet (`V1`–`V5`) & Conflict Prevention:**
+  - Assignable fleet vehicles (`V1`, `V2`, `V3`, `V4`, `V5`), with Weekend Shuttles defaulting to **`V4`**.
+  - Server-side 3-hour departure conflict detection prevents assigning the same bus to overlapping Weekend or Special trips (including Round-Trip outbound vs return legs).
+- **Weekend, Special, Round-Trip & Rescheduled Shuttles:**
   - Live availability tracker and countdown for upcoming weekend shuttles (default **9:00 PM IST**, **32 seats**, **₹100**, configurable opening/closing windows).
-  - Admin-created special, exam/rescheduled, and **round-trip** shuttles with custom routes, timings, fares (`FREE` or `₹`), purposes, and payment/boarding notes.
+  - Admin-created special, exam, and **round-trip** shuttles with custom routes, timings, fares (`FREE` or `₹`), purposes, and payment/boarding notes.
+  - **Bus Rescheduling:** Move Weekend or Special buses (including paired Round-Trip return legs) to new dates/times/vehicles while preserving existing Booking IDs, seat numbers, and waitlist order, syncing `Bookings` & `Trip-*`, and emailing booked/waitlisted passengers.
+  - **Public Visibility Rules:** Disabled or rescheduled Weekend Shuttles stay visible on the portal (`OFF` / `RESCHEDULED` + reason), while disabled Special Buses are hidden from the public portal.
+- **Terms & Conditions Enforcement:**
+  - Clickable **Terms & Conditions — Shuttle Service Portal** modal (`#termsModal`) accessible from the booking form and portal footer, with mandatory checkbox and server-side consent verification before any booking succeeds.
 - **Sequential Boarding-Pass IDs & Standardized Receipts:**
   - Chronological per-service Booking IDs (`W261219-SAT-001`, `S261222-AIR-001`, `-OUT`/`-RET` for round trips) and Group PNRs (`PNR-W261219-01`).
-  - Standardized printable Boarding Pass receipts (`Print / Save PDF`, `Copy Slip`) on the portal and in HTML emails (delivered to both IISER and external passenger emails).
+  - Standardized printable Boarding Pass receipts (`Print / Save PDF`, `Copy Slip`) on the portal and in HTML emails.
 - **Capacity, Waitlist & Auto-Promotion:**
-  - Real-time seat availability with FIFO waitlist when full; self-service cancellations automatically promote waitlist `#1` and send confirmation emails.
-- **Master Admin Web Control & Live Monitoring:**
+  - Real-time seat count (first-come, first-served) with FIFO waitlist when full; self-service cancellations automatically promote waitlist `#1` and send confirmation emails.
+- **Organized Master Admin Control:**
   - **Live Feed Tab:** Real-time booking stream with 15-second auto-refresh, bus/status filtering, and external visitor details.
-  - **Manage Buses Tab:** Configure default weekend opening/closing times, override individual weekend buses, create/edit special & round-trip buses, set external participant limits, and open live **Manifest** modals (WhatsApp copy, CSV download, manual SWC email).
-  - **Bulk & Group Bookings:** Perform **Bulk Seat (`N`)** reservations with shared contacts, WhatsApp/Sheets roster parsing (including optional non-IISER passenger emails), in-place roster editing, and primary-contact group management.
-  - **Account Governance:** Manage `MASTER_ADMIN` and `PRIVILEGED` accounts with server-enforced per-booking / per-bus limits and audit logging (`AdminAuditLog`).
+  - **Manage Buses Tab (3 Sub-Tabs):**
+    - **Weekend Shuttles:** Manage upcoming/rescheduled weekend buses (`Manifest`, `Reschedule`, `Edit / Window`, `Disable`).
+    - **Special / Event Buses:** Create/edit special & round-trip buses with grouped fields, `V1–V5` assignment, external guest caps, and paired return-leg rescheduling.
+    - **Weekend Defaults:** Configure global default weekend opening/closing windows, departure time, seats, and fare.
+  - **Group Bookings Tab:** Bulk Seat (`N`) reservations with shared contacts, WhatsApp/Sheets roster paste parsing, in-place roster editing, and primary-contact group management.
+  - **Accounts Tab:** Manage `MASTER_ADMIN` and `PRIVILEGED` accounts with server-enforced per-booking / per-bus limits and `AdminAuditLog` tracking.
 - **Automated Close-of-Booking Manifests:**
-  - Automatically archives finalized rosters to the permanent **`TripManifests`** sheet and emails the Final Passenger Manifest to `studentwelfare@iisertvm.ac.in` when booking closes (via 5-minute maintenance checks), while maintaining day-of-trip `Trip-*` manifest tabs.
+  - Automatically archives finalized rosters to the permanent **`TripManifests`** sheet and emails the Final Passenger Manifest to `studentwelfare@iisertvm.ac.in` when booking closes, while maintaining day-of-trip `Trip-*` manifest tabs.
 
 ---
 
@@ -78,9 +93,9 @@ flowchart LR
 
 ```text
 SWC-BUS/
-├── index.html      # Single-page booking portal, Boarding Pass/Manifest/Roster modals & Admin Control
+├── index.html      # Single-page booking portal, Boarding Pass/Manifest/Roster/Reschedule/Terms modals & Admin Control
 ├── styles.css      # Truck Art responsive UI theme + print-ready Boarding Pass styles
-├── app.js          # Client state, Google Sign-In, live countdowns, admin bus/live-feed & receipts
+├── app.js          # Client state, Google Sign-In, live countdowns, admin sub-tabs/live-feed & receipts
 ├── config.js       # Frontend configuration (APPS_SCRIPT_URL, GOOGLE_CLIENT_ID, defaults)
 ├── SWCBUS.png      # App icon / masthead logo
 ├── SWC.png         # SWC emblem
@@ -119,5 +134,5 @@ Then open `http://localhost:8000` in your browser.
 ## Contributors & Credits
 
 - **[ESV43](https://github.com/ESV43)** — Original creator, Google Sheets + Apps Script backend architecture, trip-sheet automation, and email slip foundations.
-- **[tshrayansh](https://github.com/SWC-IISERTVM/SWC-BUS/commits?author=tshrayansh)** — Master Admin web portal (general, special & round-trip bus editor, default window controls, live feed), external guest Special Bus support & quota limits, sequential Boarding-Pass IDs & standardized printable receipts, automated close-of-booking `TripManifests` archival, bulk roster workflows, and Truck Art UI theme implementation.
+- **[tshrayansh](https://github.com/SWC-IISERTVM/SWC-BUS/commits?author=tshrayansh)** — Master Admin web portal (organized `Manage Buses` sub-tabs, `Live Feed`, `Group Bookings`, `Accounts`), 5-bus fleet (`V1`–`V5`) assignment & conflict prevention, bus & round-trip rescheduling, external guest Special Bus support & quota limits, sequential Boarding-Pass IDs & printable receipts, automated `TripManifests` archival, Terms & Conditions enforcement, and Truck Art UI theme implementation.
 - **Student Welfare Council (SWC), IISER Thiruvananthapuram** — Operations, coordination, and shuttle service management.
