@@ -144,6 +144,8 @@
       const can=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
       const btn=s.disabled?"NOT OPERATING":extQuotaFull?"EXTERNAL LIMIT FULL":extBlocked?"IISER ID ONLY":s.window==="upcoming"?(isAdm?"ADMIN PRE-BOOK (OPENS "+esc(s.opensAt)+")":"OPENS "+esc(s.opensAt)):s.window==="closed"?"BOOKING CLOSED":s.available>0?"BOOK THIS BUS":"JOIN WAITLIST";
       const fareTxt=s.fare&&Number(s.fare)>0?`₹${esc(s.fare)}`:"FREE";
+      const busBadge=s.busNo?`<span class="bus-tag">BUS: ${esc(s.busNo)}</span>`:"";
+      const reschedBadge=s.rescheduled?`<span class="bus-tag purpose">RESCHEDULED</span>`:"";
       const extBadge=s.kind==="special"
         ? (s.allowExternal===false
             ? `<span class="bus-tag">IISER ONLY</span>`
@@ -151,10 +153,15 @@
                 ? `<span class="bus-tag">EXT: ${Number(s.externalRemaining)<=0?"FULL":`${esc(s.externalRemaining)}/${esc(s.externalLimit)} LEFT`}</span>`
                 : `<span class="bus-tag">EXTERNAL OK</span>`))
         : "";
+      const reschedLine=s.rescheduled
+        ? `<div><span>RESCHEDULED:</span> <strong>${s.originalSchedule?`Was ${esc(s.originalSchedule)} · `:""}${esc(s.rescheduleReason||"Schedule updated")}</strong></div>`
+        : "";
       return `<div class="bus ${s.disabled?"off":""} ${s.available<=0&&!s.disabled?"full":""}">
         <div class="bus-top"><div><div class="bus-day">${title}</div></div>${stamp(s)}</div>
         <div class="bus-badge-row">
+          ${busBadge}
           <span class="bus-tag fare">FARE: ${fareTxt}</span>
+          ${reschedBadge}
           ${s.purpose?`<span class="bus-tag purpose">${esc(s.purpose)}</span>`:""}
           ${extBadge}
         </div>
@@ -162,6 +169,7 @@
           <div><span>BUS TIME:</span> <strong>${busTime}</strong></div>
           <div><span>ROUTE:</span> <strong>${routeLine}</strong></div>
           <div><span>BOOKING TIME:</span> <strong>${bookingLine}</strong></div>
+          ${reschedLine}
           ${s.notes?`<div><span>NOTE:</span> <strong>${esc(s.notes)}</strong></div>`:""}
         </div>
         <div class="seat-big">${s.disabled?"–":s.available}<small> / ${s.totalSeats} left</small></div>
@@ -182,9 +190,10 @@
       const extQuotaFull=isExt && s.kind==="special" && s.allowExternal!==false && Number(s.externalLimit||0)>0 && Number(s.externalRemaining)<=0;
       const extBlocked=(isExt && (s.kind!=="special" || s.allowExternal===false)) || extQuotaFull;
       const allowSel=!extBlocked && (s.bookingOpen||(isAdm&&!s.disabled&&s.window==="upcoming"));
+      const busTag=s.busNo?`[${esc(s.busNo)}] `:"";
       const tag=s.kind==="special"?esc(s.serviceName)+" · ":"";
       const stTxt=s.disabled?"off":extQuotaFull?"external limit full":extBlocked?"IISER ID only":s.window==="closed"?"closed":s.window==="upcoming"?(isAdm?"pre-book":"opens "+esc(s.opensAt)):s.available<=0?"full · waitlist":s.available+" left";
-      return `<option value="${escAttr(s.serviceId)}" ${allowSel?"":"disabled"}>${tag}${esc(String(s.day||"").slice(0,3))} ${fmtD(s.serviceDate)} — ${stTxt}</option>`;
+      return `<option value="${escAttr(s.serviceId)}" ${allowSel?"":"disabled"}>${busTag}${tag}${esc(String(s.day||"").slice(0,3))} ${fmtD(s.serviceDate)} — ${stTxt}</option>`;
     }).join("");
     if(prevSel && Array.from($("fService").options||[]).some(o=>o.value===prevSel && !o.disabled)){
       $("fService").value=prevSel;
@@ -1214,7 +1223,7 @@
   function openGeneralBusEditor(b){
     if(!$("adminGenBusForm")) return;
     $("genBusTitleDate").textContent=`${b.day}, ${b.serviceDate}`;
-    $("genBusDate").value=b.serviceDate;
+    $("genBusDate").value=b.baseServiceDate||b.serviceDate;
     $("genBusTime").value=b.departTime||"21:00";
     $("genBusSeats").value=String(b.totalSeats||32);
     $("genBusFrom").value=b.from||"Thampanoor Bus Stand";
@@ -1222,6 +1231,7 @@
     $("genBusOpens").value=b.opensAtInput||"";
     $("genBusCloses").value=b.closesAtInput||"";
     $("genBusFare").value=String(b.fare??100);
+    if($("genBusNo")) $("genBusNo").value=b.busNo||"V4";
     $("genBusNotes").value=b.notes||"";
     $("genBusDisabled").checked=!!b.disabled;
     $("genBusReason").value=b.disableReason||"";
@@ -1246,6 +1256,7 @@
     $("spFare").value="0";
     $("spOpens").value="";
     $("spCloses").value="";
+    if($("spBusNo")) $("spBusNo").value="";
     $("spNotes").value="";
     $("spCustomId").value="";
     $("spCustomId").disabled=false;
@@ -1267,6 +1278,7 @@
     if($("spRetNotes")) $("spRetNotes").value="";
     if($("spRetOpens")) $("spRetOpens").value="";
     if($("spRetCloses")) $("spRetCloses").value="";
+    if($("spRetBusNo")) $("spRetBusNo").value="";
     if($("spRetExternalLimit")) $("spRetExternalLimit").value="0";
     $("spBusMsg").className="form-msg"; $("spBusMsg").textContent="";
   }
@@ -1293,6 +1305,7 @@
     $("spFare").value=String(sp.fare||0);
     $("spOpens").value=sp.opensAtInput||"";
     $("spCloses").value=sp.closesAtInput||"";
+    if($("spBusNo")) $("spBusNo").value=sp.busNo||"";
     $("spNotes").value=sp.notes||"";
     $("spCustomId").value=sp.serviceId||"";
     $("spCustomId").disabled=true;
@@ -1316,6 +1329,7 @@
     if($("spRetSeats").value==="32" && $("spSeats").value) $("spRetSeats").value=$("spSeats").value;
     if($("spRetFare").value==="0" && $("spFare").value) $("spRetFare").value=$("spFare").value;
     if(!$("spRetOpens").value && $("spOpens").value) $("spRetOpens").value=$("spOpens").value;
+    if($("spRetBusNo") && !$("spRetBusNo").value && $("spBusNo") && $("spBusNo").value) $("spRetBusNo").value=$("spBusNo").value;
     if($("spRetExternalLimit") && $("spRetExternalLimit").value==="0" && $("spExternalLimit") && $("spExternalLimit").value!=="0"){
       $("spRetExternalLimit").value=$("spExternalLimit").value;
     }
@@ -1481,21 +1495,25 @@
       const gen=lastAdminBuses.general||[];
       genBox.innerHTML=gen.length ? gen.map((b,i)=>{
         const fareTxt=b.fare>0?`₹${esc(b.fare)}`:"FREE";
+        const busTag=b.busNo?` <span class="bus-tag">${esc(b.busNo)}</span>`:"";
+        const resTag=b.rescheduled?` <span class="bus-tag purpose">RESCHEDULED</span>`:"";
         return `<div class="ticket-row">
           <div>
-            <strong>${esc(b.day)}, ${fmtD(b.serviceDate)} · ${esc(b.departTime)}</strong>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
+            <strong>${esc(b.day)}, ${fmtD(b.serviceDate)} · ${esc(b.departTime)}</strong>${busTag}${resTag}${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
             <span class="id">${esc(b.from)} → ${esc(b.to)} · ${esc(b.confirmedCount)}/${esc(b.totalSeats)} booked${b.waitlistCount?" · "+esc(b.waitlistCount)+" WL":""} · ${fareTxt}</span><br>
-            <span class="id">Window: ${esc(b.opensAt)} → ${esc(b.closesAt)}</span>
+            <span class="id">Window: ${esc(b.opensAt)} → ${esc(b.closesAt)}${b.rescheduled&&b.rescheduleReason?` · Reason: ${esc(b.rescheduleReason)}`:""}</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <span class="pill ${b.disabled?"CANCELLED":"CONFIRMED"}">${b.disabled?"DISABLED":"ACTIVE"}</span>
             <button type="button" class="mini-btn bus-manifest" data-sid="${escAttr(b.serviceId)}">Manifest</button>
+            <button type="button" class="mini-btn gen-resched" data-idx="${i}">Reschedule</button>
             <button type="button" class="mini-btn gen-edit" data-idx="${i}">Edit / Window</button>
             <button type="button" class="${b.disabled?"mini-btn":"cancel"} gen-toggle" data-sid="${escAttr(b.serviceId)}" data-dis="${b.disabled?"0":"1"}">${b.disabled?"Enable":"Disable"}</button>
           </div>
         </div>`;
       }).join("") : `<p class="hint">No upcoming weekend buses found.</p>`;
       genBox.querySelectorAll(".bus-manifest").forEach(btn=>btn.addEventListener("click",()=>openManifestModal(btn.dataset.sid)));
+      genBox.querySelectorAll(".gen-resched").forEach(btn=>btn.addEventListener("click",()=>openRescheduleModal(gen[Number(btn.dataset.idx)])));
       genBox.querySelectorAll(".gen-edit").forEach(btn=>btn.addEventListener("click",()=>openGeneralBusEditor(gen[Number(btn.dataset.idx)])));
       genBox.querySelectorAll(".gen-toggle").forEach(btn=>btn.addEventListener("click",()=>toggleBusStatus(btn.dataset.sid,btn.dataset.dis==="1")));
     }
@@ -1503,21 +1521,25 @@
       const sps=lastAdminBuses.specials||[];
       spBox.innerHTML=sps.length ? sps.map((b,i)=>{
         const fareTxt=b.fare>0?`₹${esc(b.fare)}`:"FREE";
+        const busTag=b.busNo?` <span class="bus-tag">${esc(b.busNo)}</span>`:"";
+        const resTag=b.rescheduled?` <span class="bus-tag purpose">RESCHEDULED</span>`:"";
         return `<div class="ticket-row">
           <div>
-            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""} <span class="bus-tag">${b.allowExternal===false?"IISER ONLY":(b.externalLimit>0?`EXT: ${esc(b.externalCount||0)}/${esc(b.externalLimit)}`:"EXTERNAL OK")}</span>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
+            <strong>${esc(b.serviceName)} · ${fmtD(b.serviceDate)} ${esc(b.departTime)}</strong>${busTag}${resTag}${b.tripGroup?` <span class="bus-tag">ROUND TRIP</span>`:""}${b.purpose?` <span class="bus-tag purpose">${esc(b.purpose)}</span>`:""} <span class="bus-tag">${b.allowExternal===false?"IISER ONLY":(b.externalLimit>0?`EXT: ${esc(b.externalCount||0)}/${esc(b.externalLimit)}`:"EXTERNAL OK")}</span>${b.finalized?` <span class="bus-tag fare">ARCHIVED</span>`:""}<br>
             <span class="id">${esc(b.serviceId)} · ${esc(b.from)} → ${esc(b.to)} · ${esc(b.confirmedCount)}/${esc(b.totalSeats)} booked${b.waitlistCount?" · "+esc(b.waitlistCount)+" WL":""} · ${fareTxt}</span><br>
-            <span class="id">Window: ${b.opensAtInput?esc(b.opensAt):"Immediate"} → ${esc(b.closesAt)}</span>
+            <span class="id">Window: ${b.opensAtInput?esc(b.opensAt):"Immediate"} → ${esc(b.closesAt)}${b.rescheduled&&b.rescheduleReason?` · Reason: ${esc(b.rescheduleReason)}`:""}</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <span class="pill ${b.disabled?"CANCELLED":"CONFIRMED"}">${b.disabled?"DISABLED":"ACTIVE"}</span>
             <button type="button" class="mini-btn bus-manifest" data-sid="${escAttr(b.serviceId)}">Manifest</button>
+            <button type="button" class="mini-btn sp-resched" data-idx="${i}">Reschedule</button>
             <button type="button" class="mini-btn sp-edit" data-idx="${i}">Edit / Window</button>
             <button type="button" class="${b.disabled?"mini-btn":"cancel"} sp-toggle" data-sid="${escAttr(b.serviceId)}" data-dis="${b.disabled?"0":"1"}">${b.disabled?"Enable":"Disable"}</button>
           </div>
         </div>`;
       }).join("") : `<p class="hint">No special buses added yet. Use the form below to create one.</p>`;
       spBox.querySelectorAll(".bus-manifest").forEach(btn=>btn.addEventListener("click",()=>openManifestModal(btn.dataset.sid)));
+      spBox.querySelectorAll(".sp-resched").forEach(btn=>btn.addEventListener("click",()=>openRescheduleModal(sps[Number(btn.dataset.idx)])));
       spBox.querySelectorAll(".sp-edit").forEach(btn=>btn.addEventListener("click",()=>openSpecialBusEditor(sps[Number(btn.dataset.idx)])));
       spBox.querySelectorAll(".sp-toggle").forEach(btn=>btn.addEventListener("click",()=>toggleBusStatus(btn.dataset.sid,btn.dataset.dis==="1")));
     }
@@ -1644,6 +1666,7 @@
         action:"admin_upsert_general_bus",
         serviceDate:$("genBusDate").value,
         departTime:$("genBusTime").value.trim(),
+        busNo:$("genBusNo")?$("genBusNo").value:"V4",
         totalSeats:Number($("genBusSeats").value),
         from:$("genBusFrom").value.trim(),
         to:$("genBusTo").value.trim(),
@@ -1673,6 +1696,7 @@
     try{
       const editId=$("spEditId").value.trim();
       const roundTrip=!editId && $("spRoundTrip") && $("spRoundTrip").checked;
+      const busNo=$("spBusNo")?$("spBusNo").value:"";
       const payload={
         action:"admin_upsert_special_bus",
         editServiceId:editId,
@@ -1681,6 +1705,7 @@
         purpose:$("spPurpose").value.trim(),
         serviceDate:$("spDate").value,
         departTime:$("spTime").value.trim(),
+        busNo,
         from:$("spFrom").value.trim(),
         to:$("spTo").value.trim(),
         totalSeats:Number($("spSeats").value),
@@ -1702,6 +1727,7 @@
           purpose:$("spPurpose").value.trim(),
           serviceDate:$("spRetDate").value||$("spDate").value,
           departTime:$("spRetTime").value.trim(),
+          busNo:($("spRetBusNo")&&$("spRetBusNo").value)?$("spRetBusNo").value:busNo,
           from:$("spRetFrom").value.trim()||$("spTo").value.trim(),
           to:$("spRetTo").value.trim()||$("spFrom").value.trim(),
           totalSeats:Number($("spRetSeats").value||$("spSeats").value),
@@ -1722,6 +1748,59 @@
     }catch(err){
       msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
     }finally{ btn.disabled=false; }
+  });
+
+  function openRescheduleModal(b){
+    if(!$("rescheduleModal")) return;
+    $("reschedSid").value=b.serviceId;
+    $("reschedTitle").textContent=`Reschedule · ${b.serviceName||"Bus"}`;
+    $("reschedMeta").textContent=`Current: ${b.day}, ${b.serviceDate} ${b.departTime}${b.busNo?" · "+b.busNo:""}`;
+    $("reschedImpact").innerHTML=`<strong>Existing Bookings Preserved:</strong> ${esc(b.confirmedCount||0)} confirmed${b.waitlistCount?` · ${esc(b.waitlistCount)} waitlisted`:""}. Seat numbers, Booking IDs &amp; waitlist order stay unchanged.`;
+    $("reschedDate").value=b.serviceDate||"";
+    $("reschedTime").value=b.departTime||"21:00";
+    if($("reschedBusNo")) $("reschedBusNo").value=b.busNo||"V4";
+    $("reschedReason").value=b.rescheduleReason||"";
+    $("reschedFrom").value=b.from||"";
+    $("reschedTo").value=b.to||"";
+    $("reschedOpens").value=b.opensAtInput||"";
+    $("reschedCloses").value=b.closesAtInput||"";
+    if($("reschedNotify")) $("reschedNotify").checked=true;
+    $("reschedMsg").className="form-msg"; $("reschedMsg").textContent="";
+    $("rescheduleModal").classList.remove("hidden");
+  }
+  const closeRescheduleModal=()=>{ if($("rescheduleModal")) $("rescheduleModal").classList.add("hidden"); };
+  if($("reschedCancelBtn")) $("reschedCancelBtn").onclick=closeRescheduleModal;
+  if($("rescheduleModal")) $("rescheduleModal").addEventListener("click",(e)=>{ if(e.target.id==="rescheduleModal") closeRescheduleModal(); });
+  if($("rescheduleForm")) $("rescheduleForm").addEventListener("submit",async(e)=>{
+    e.preventDefault();
+    if(!user||!user.idToken||!account.isAdmin) return;
+    const msg=$("reschedMsg"); msg.className="form-msg"; msg.textContent="";
+    const btn=$("reschedSaveBtn"); btn.disabled=true;
+    try{
+      const j=await apiPost({
+        action:"admin_reschedule_bus",
+        serviceId:$("reschedSid").value,
+        newDate:$("reschedDate").value,
+        newDepartTime:$("reschedTime").value.trim(),
+        busNo:$("reschedBusNo").value,
+        reason:$("reschedReason").value.trim(),
+        from:$("reschedFrom").value.trim(),
+        to:$("reschedTo").value.trim(),
+        opensAt:$("reschedOpens").value,
+        closesAt:$("reschedCloses").value,
+        notifyPassengers:$("reschedNotify")?$("reschedNotify").checked:true,
+        email:user.email.toLowerCase(),
+        idToken:user.idToken
+      });
+      if(!j.ok) throw new Error(j.error);
+      toast(j.message,"ok");
+      closeRescheduleModal();
+      loadServices(); loadAdminData();
+    }catch(err){
+      msg.className="form-msg err"; msg.textContent=err.message; toast(err.message,"err");
+    }finally{
+      btn.disabled=false;
+    }
   });
 
   if($("adminPrivForm")) $("adminPrivForm").addEventListener("submit",async(e)=>{

@@ -272,10 +272,19 @@
           <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
             <input id="genBusFare" type="number" min="0" step="1" value="100" />
           </label>
-          <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
-            <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
+          <label class="fld"><span>BUS / VEHICLE (Weekend default: V4)</span>
+            <select id="genBusNo" required>
+              <option value="V1">V1</option>
+              <option value="V2">V2</option>
+              <option value="V3">V3</option>
+              <option value="V4" selected>V4</option>
+              <option value="V5">V5</option>
+            </select>
           </label>
         </div>
+        <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
+          <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
+        </label>
         <label class="check-row">
           <input id="genBusDisabled" type="checkbox" />
           <span>Disable this weekend bus (mark NOT OPERATING)</span>
@@ -340,13 +349,23 @@
           </label>
         </div>
         <div class="two">
-          <label class="fld"><span>NOTES / PAYMENT INFO (optional)</span>
-            <input id="spNotes" maxlength="200" placeholder="e.g. Pay Rs.100 at boarding / UPI at gate" />
+          <label class="fld"><span>BUS / VEHICLE (V1–V5)</span>
+            <select id="spBusNo" required>
+              <option value="">Select Bus…</option>
+              <option value="V1">V1</option>
+              <option value="V2">V2</option>
+              <option value="V3">V3</option>
+              <option value="V4">V4 (Weekend Shuttle)</option>
+              <option value="V5">V5</option>
+            </select>
           </label>
           <label class="fld"><span>CUSTOM SERVICE ID (blank = auto)</span>
             <input id="spCustomId" maxlength="64" placeholder="Auto-generated if blank" />
           </label>
         </div>
+        <label class="fld"><span>NOTES / PAYMENT INFO (optional)</span>
+          <input id="spNotes" maxlength="200" placeholder="e.g. Pay Rs.100 at boarding / UPI at gate" />
+        </label>
         <label class="check-row">
           <input id="spAllowExternal" type="checkbox" checked />
           <span>Allow external Google / Gmail bookings (requires Association, Visit Purpose &amp; Contact)</span>
@@ -410,9 +429,21 @@
               <input id="spRetCloses" type="datetime-local" />
             </label>
           </div>
-          <label class="fld"><span>RETURN EXTERNAL LIMIT (0 = same as onward / no cap)</span>
-            <input id="spRetExternalLimit" type="number" min="0" max="200" value="0" />
-          </label>
+          <div class="two">
+            <label class="fld"><span>RETURN BUS / VEHICLE (V1–V5)</span>
+              <select id="spRetBusNo">
+                <option value="">Same as onward / Select…</option>
+                <option value="V1">V1</option>
+                <option value="V2">V2</option>
+                <option value="V3">V3</option>
+                <option value="V4">V4 (Weekend Shuttle)</option>
+                <option value="V5">V5</option>
+              </select>
+            </label>
+            <label class="fld"><span>RETURN EXTERNAL LIMIT (0 = same as onward)</span>
+              <input id="spRetExternalLimit" type="number" min="0" max="200" value="0" />
+            </label>
+          </div>
         </div>
 
         <div id="spBusMsg" class="form-msg"></div>
@@ -585,6 +616,65 @@
     <div class="modal-actions">
       <button type="button" id="termsCloseBtn" class="book-btn">Close</button>
     </div>
+  </div>
+</div>
+
+<!-- Reschedule Bus modal (Admin) -->
+<div id="rescheduleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reschedTitle">
+  <div class="modal-card" style="max-width:560px">
+    <h3 id="reschedTitle">Reschedule Bus</h3>
+    <p id="reschedMeta" class="mono" style="font-size:11.5px;opacity:.8;margin-top:4px"></p>
+    <div id="reschedImpact" class="terms-notice" style="margin-top:10px"></div>
+    <form id="rescheduleForm">
+      <input type="hidden" id="reschedSid" />
+      <div class="two">
+        <label class="fld"><span>NEW DATE</span>
+          <input id="reschedDate" type="date" required />
+        </label>
+        <label class="fld"><span>NEW DEPARTURE TIME</span>
+          <input id="reschedTime" required placeholder="21:00 or 9:00 PM" />
+        </label>
+      </div>
+      <div class="two">
+        <label class="fld"><span>BUS / VEHICLE (V1–V5)</span>
+          <select id="reschedBusNo" required>
+            <option value="V1">V1</option>
+            <option value="V2">V2</option>
+            <option value="V3">V3</option>
+            <option value="V4">V4</option>
+            <option value="V5">V5</option>
+          </select>
+        </label>
+        <label class="fld"><span>REASON (shown on portal &amp; email)</span>
+          <input id="reschedReason" required maxlength="160" placeholder="e.g. V4 assigned to Fest / Weather" />
+        </label>
+      </div>
+      <div class="two">
+        <label class="fld"><span>FROM LOCATION</span>
+          <input id="reschedFrom" required maxlength="80" />
+        </label>
+        <label class="fld"><span>TO LOCATION</span>
+          <input id="reschedTo" required maxlength="80" />
+        </label>
+      </div>
+      <div class="two">
+        <label class="fld"><span>BOOKING OPENS AT</span>
+          <input id="reschedOpens" type="datetime-local" />
+        </label>
+        <label class="fld"><span>BOOKING CLOSES AT</span>
+          <input id="reschedCloses" type="datetime-local" />
+        </label>
+      </div>
+      <label class="check-row">
+        <input id="reschedNotify" type="checkbox" checked />
+        <span>Email all confirmed &amp; waitlisted passengers with the updated schedule</span>
+      </label>
+      <div id="reschedMsg" class="form-msg"></div>
+      <div class="modal-actions">
+        <button type="submit" id="reschedSaveBtn" class="book-btn">Confirm Reschedule</button>
+        <button type="button" id="reschedCancelBtn" class="mini-btn" style="border-color:var(--line)">Cancel</button>
+      </div>
+    </form>
   </div>
 </div>
 
