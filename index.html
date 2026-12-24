@@ -702,6 +702,49 @@
           <input id="reschedCloses" type="datetime-local" />
         </label>
       </div>
+      <div id="reschedReturnWrap" class="hidden">
+        <label class="check-row">
+          <input id="reschedHasReturn" type="checkbox" />
+          <span id="reschedReturnLabel"><strong>Also reschedule paired Return Journey</strong></span>
+        </label>
+        <div id="reschedReturnFields" class="adm-form-group hidden" style="margin-bottom:10px">
+          <span class="adm-form-group-title">Return Journey Schedule</span>
+          <input type="hidden" id="reschedRetSid" />
+          <div class="two">
+            <label class="fld"><span>RETURN NEW DATE</span>
+              <input id="reschedRetDate" type="date" />
+            </label>
+            <label class="fld"><span>RETURN NEW DEPARTURE TIME</span>
+              <input id="reschedRetTime" placeholder="18:00" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN BUS / VEHICLE (V1–V5)</span>
+              <select id="reschedRetBusNo">
+                <option value="V1">V1</option>
+                <option value="V2">V2</option>
+                <option value="V3">V3</option>
+                <option value="V4">V4</option>
+                <option value="V5">V5</option>
+              </select>
+            </label>
+            <label class="fld"><span>RETURN FROM LOCATION</span>
+              <input id="reschedRetFrom" maxlength="80" />
+            </label>
+          </div>
+          <div class="two">
+            <label class="fld"><span>RETURN TO LOCATION</span>
+              <input id="reschedRetTo" maxlength="80" />
+            </label>
+            <label class="fld"><span>RETURN OPENS AT</span>
+              <input id="reschedRetOpens" type="datetime-local" />
+            </label>
+          </div>
+          <label class="fld"><span>RETURN CLOSES AT</span>
+            <input id="reschedRetCloses" type="datetime-local" />
+          </label>
+        </div>
+      </div>
       <label class="check-row">
         <input id="reschedNotify" type="checkbox" checked />
         <span>Email all confirmed &amp; waitlisted passengers with the updated schedule</span>

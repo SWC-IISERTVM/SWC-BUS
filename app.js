@@ -153,8 +153,8 @@
                 ? `<span class="bus-tag">EXT: ${Number(s.externalRemaining)<=0?"FULL":`${esc(s.externalRemaining)}/${esc(s.externalLimit)} LEFT`}</span>`
                 : `<span class="bus-tag">EXTERNAL OK</span>`))
         : "";
-      const reschedLine=s.rescheduled
-        ? `<div><span>RESCHEDULED:</span> <strong>${s.originalSchedule?`Was ${esc(s.originalSchedule)} · `:""}${esc(s.rescheduleReason||"Schedule updated")}</strong></div>`
+      const reschedLine=s.rescheduled&&s.rescheduleReason
+        ? `<div><span>REASON:</span> <strong>${esc(s.rescheduleReason)}</strong></div>`
         : "";
       return `<div class="bus ${s.disabled?"off":""} ${s.available<=0&&!s.disabled?"full":""}">
         <div class="bus-top"><div><div class="bus-day">${title}</div></div>${stamp(s)}</div>
@@ -1769,6 +1769,14 @@
     }finally{ btn.disabled=false; }
   });
 
+  function syncReschedReturnUI(){
+    const on=$("reschedHasReturn")&&$("reschedHasReturn").checked&&$("reschedReturnWrap")&&!$("reschedReturnWrap").classList.contains("hidden");
+    if($("reschedReturnFields")) $("reschedReturnFields").classList.toggle("hidden",!on);
+    if($("reschedRetDate")) $("reschedRetDate").required=!!on;
+    if($("reschedRetTime")) $("reschedRetTime").required=!!on;
+  }
+  if($("reschedHasReturn")) $("reschedHasReturn").addEventListener("change",syncReschedReturnUI);
+
   function openRescheduleModal(b){
     if(!$("rescheduleModal")) return;
     $("reschedSid").value=b.serviceId;
@@ -1783,6 +1791,29 @@
     $("reschedTo").value=b.to||"";
     $("reschedOpens").value=b.opensAtInput||"";
     $("reschedCloses").value=b.closesAtInput||"";
+
+    const paired=b.tripGroup
+      ? (lastAdminBuses.specials||[]).find(x=>x.tripGroup===b.tripGroup && x.serviceId!==b.serviceId)
+      : null;
+    if($("reschedReturnWrap")){
+      $("reschedReturnWrap").classList.toggle("hidden",!paired);
+      if($("reschedHasReturn")) $("reschedHasReturn").checked=false;
+      if(paired){
+        if($("reschedReturnLabel")) $("reschedReturnLabel").innerHTML=`<strong>Also reschedule paired Return Journey</strong> (${esc(paired.serviceName)} · ${esc(paired.serviceDate)} ${esc(paired.departTime)})`;
+        if($("reschedRetSid")) $("reschedRetSid").value=paired.serviceId;
+        if($("reschedRetDate")) $("reschedRetDate").value=paired.serviceDate||"";
+        if($("reschedRetTime")) $("reschedRetTime").value=paired.departTime||"18:00";
+        if($("reschedRetBusNo")) $("reschedRetBusNo").value=paired.busNo||"V4";
+        if($("reschedRetFrom")) $("reschedRetFrom").value=paired.from||"";
+        if($("reschedRetTo")) $("reschedRetTo").value=paired.to||"";
+        if($("reschedRetOpens")) $("reschedRetOpens").value=paired.opensAtInput||"";
+        if($("reschedRetCloses")) $("reschedRetCloses").value=paired.closesAtInput||"";
+      }else if($("reschedRetSid")){
+        $("reschedRetSid").value="";
+      }
+      syncReschedReturnUI();
+    }
+
     if($("reschedNotify")) $("reschedNotify").checked=true;
     $("reschedMsg").className="form-msg"; $("reschedMsg").textContent="";
     $("rescheduleModal").classList.remove("hidden");
@@ -1796,7 +1827,7 @@
     const msg=$("reschedMsg"); msg.className="form-msg"; msg.textContent="";
     const btn=$("reschedSaveBtn"); btn.disabled=true;
     try{
-      const j=await apiPost({
+      const payload={
         action:"admin_reschedule_bus",
         serviceId:$("reschedSid").value,
         newDate:$("reschedDate").value,
@@ -1810,7 +1841,20 @@
         notifyPassengers:$("reschedNotify")?$("reschedNotify").checked:true,
         email:user.email.toLowerCase(),
         idToken:user.idToken
-      });
+      };
+      if($("reschedHasReturn")&&$("reschedHasReturn").checked&&$("reschedRetSid")&&$("reschedRetSid").value){
+        payload.returnBus={
+          serviceId:$("reschedRetSid").value,
+          newDate:$("reschedRetDate").value,
+          newDepartTime:$("reschedRetTime").value.trim(),
+          busNo:$("reschedRetBusNo").value,
+          from:$("reschedRetFrom").value.trim(),
+          to:$("reschedRetTo").value.trim(),
+          opensAt:$("reschedRetOpens").value,
+          closesAt:$("reschedRetCloses").value
+        };
+      }
+      const j=await apiPost(payload);
       if(!j.ok) throw new Error(j.error);
       toast(j.message,"ok");
       closeRescheduleModal();
