@@ -8,7 +8,7 @@
   let services = [];
   let timer = null;
   let user = null;
-  let account = { isAdmin: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
+  let account = { isAdmin: false, isOversight: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
   let privMode = "self"; // "self" | "multi" | "bulk" (bulk = Admin only)
   let attendees = [{ name: "", phone: "", email: "", notes: "" }];
   let bulkRows = Array.from({ length: 5 }, () => ({ name: "", rollNo: "", email: "" }));
@@ -16,6 +16,8 @@
   let lastAdminBookings = [];
   let lastLiveBookings = [];
   let lastAdminBuses = { general: [], specials: [] };
+  let lastOversightData = { fleet: [], services: [], bookings: [], archives: [], auditLogs: [] };
+  let ovActiveTab = "fleet";
   let lastModalCopyText = "";
   let lastAutoRefreshAt = 0;
   let admActiveTab = "buses";
@@ -38,8 +40,10 @@
   }
   function clearUserSession(){
     user=null;
+    account={ isAdmin: false, isOversight: false, isPrivileged: false, limits: { maxPerBooking: 1, maxPerService: 1 } };
     lastMyBookings=[];
     lastAdminBookings=[];
+    lastOversightData={ fleet: [], services: [], bookings: [], archives: [], auditLogs: [] };
     try{sessionStorage.removeItem("swc_user");}catch(e){}
     try{localStorage.removeItem("swc_user");}catch(e){}
     try{google.accounts.id.disableAutoSelect();}catch(e){}
@@ -324,6 +328,7 @@
     paintPrivilegedUI();
     syncExternalGuestFields();
     paintAdminUI();
+    paintOversightUI();
     if(services.length) render();
   }
   $("logoutBtn").onclick=()=>{ clearUserSession(); paintUser(); };
@@ -336,14 +341,17 @@
       if(!j.ok) return;
       account={
         isAdmin:!!j.isAdmin,
+        isOversight:!!j.isOversight,
         isPrivileged:!!j.isPrivileged,
         limits:j.limits||{maxPerBooking:1,maxPerService:1}
       };
       paintPrivilegedUI();
       paintAdminUI();
+      paintOversightUI();
       if(services.length) render();
       if(lastMyBookings.length) renderMyBookings(lastMyBookings);
       if(account.isAdmin) loadAdminData();
+      if(account.isOversight) loadOversightData();
     }catch(e){}
   }
   function setPrivMode(mode){
@@ -1439,8 +1447,9 @@
   }
 
   async function openManifestModal(serviceId, silent){
-    if(!user||!user.idToken||!account.isAdmin||!$("manifestModal")) return;
+    if(!user||!user.idToken||(!account.isAdmin&&!account.isOversight)||!$("manifestModal")) return;
     activeManifestSid=serviceId;
+    if($("manEmailBtn")) $("manEmailBtn").classList.toggle("hidden",!account.isAdmin);
     if(!silent){
       $("manifestTitle").textContent="Loading manifest…";
       $("manifestMeta").textContent="";
@@ -1449,7 +1458,8 @@
       syncManifestTimer();
     }
     try{
-      const j=await apiPost({action:"admin_get_manifest",serviceId,email:user.email.toLowerCase(),idToken:user.idToken});
+      const action=account.isAdmin?"admin_get_manifest":"oversight_manifest";
+      const j=await apiPost({action,serviceId,email:user.email.toLowerCase(),idToken:user.idToken});
       if(!j.ok) throw new Error(j.error);
       lastManifestData=j;
       const s=j.service||{};
@@ -1895,6 +1905,152 @@
       btn.disabled=false;
     }
   });
+
+  /* Read-Only Safety & Operations Oversight Desk (DoSA / Services / ASO / Admins) */
+  function paintOversightUI(){
+    const show=!!(user && user.email && account.isOversight);
+    if($("oversightSec")) $("oversightSec").classList.toggle("hidden",!show);
+    if($("oversightPerf")) $("oversightPerf").classList.toggle("hidden",!show);
+    if(show) setOversightTab(ovActiveTab);
+  }
+  function setOversightTab(tab){
+    ovActiveTab=tab;
+    const map={ fleet:"ovTabFleet", lookup:"ovTabLookup", archive:"ovTabArchive", audit:"ovTabAudit" };
+    const btnMap={ fleet:"ovTabFleetBtn", lookup:"ovTabLookupBtn", archive:"ovTabArchiveBtn", audit:"ovTabAuditBtn" };
+    Object.keys(map).forEach(k=>{
+      if($(map[k])) $(map[k]).classList.toggle("hidden",k!==tab);
+      if($(btnMap[k])) $(btnMap[k]).classList.toggle("solid",k===tab);
+    });
+  }
+  if($("ovTabFleetBtn")) $("ovTabFleetBtn").onclick=()=>setOversightTab("fleet");
+  if($("ovTabLookupBtn")) $("ovTabLookupBtn").onclick=()=>setOversightTab("lookup");
+  if($("ovTabArchiveBtn")) $("ovTabArchiveBtn").onclick=()=>setOversightTab("archive");
+  if($("ovTabAuditBtn")) $("ovTabAuditBtn").onclick=()=>setOversightTab("audit");
+
+  function renderOversightFleet(){
+    const box=$("ovFleetGrid");
+    if(!box) return;
+    const fleet=lastOversightData.fleet||[];
+    if(!fleet.length){ box.innerHTML=`<p class="hint">No fleet data available.</p>`; return; }
+    box.innerHTML=fleet.map(f=>{
+      const trips=f.trips||[];
+      const isIdle=!trips.length;
+      const tripsHtml=trips.map(t=>{
+        const extTxt=t.kind==="special"&&t.allowExternal!==false?(t.externalLimit>0?` · Ext ${t.externalCount||0}/${t.externalLimit}`:" · Ext OK"):"";
+        return `<div style="border-top:1.5px dashed var(--line);padding-top:6px;margin-top:4px">
+          <div><strong>${esc(t.serviceName)}</strong>${t.disabled?` <span class="pill CANCELLED">OFF</span>`:(t.rescheduled?` <span class="bus-tag purpose">RESCHEDULED</span>`:"")}</div>
+          <div class="id">${esc(t.day)}, ${fmtD(t.serviceDate)} · ${esc(String(t.departure||"").split(" ").pop())}</div>
+          <div class="id">${esc(t.route||"")}</div>
+          <div class="id"><b>${esc(t.confirmedCount||0)}/${esc(t.totalSeats||0)}</b> confirmed${t.waitlistCount?` · ${esc(t.waitlistCount)} WL`:""}${extTxt}</div>
+          ${t.disabled&&t.disableReason?`<div class="id">Reason: ${esc(t.disableReason)}</div>`:""}
+          <div style="margin-top:6px"><button type="button" class="mini-btn ov-view-man" data-sid="${escAttr(t.serviceId)}">View Roster</button></div>
+        </div>`;
+      }).join("");
+      return `<div class="ov-bus-card ${isIdle?"idle":""}">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong class="mono" style="font-size:16px">${esc(f.busNo)}</strong>
+          <span class="pill ${isIdle?"WAITLIST":"CONFIRMED"}">${isIdle?"IDLE":`${trips.length} TRIP${trips.length>1?"S":""}`}</span>
+        </div>
+        ${isIdle?`<p class="hint" style="margin:2px 0">No upcoming trip assigned.</p>`:tripsHtml}
+      </div>`;
+    }).join("");
+    box.querySelectorAll(".ov-view-man").forEach(btn=>btn.addEventListener("click",()=>openManifestModal(btn.dataset.sid)));
+  }
+
+  function populateOversightServiceFilter(){
+    const sel=$("ovServiceFilter");
+    if(!sel) return;
+    const prev=sel.value;
+    const map=new Map();
+    (lastOversightData.services||[]).forEach(s=>map.set(s.serviceId, `${s.busNo?`[${s.busNo}] `:""}${s.serviceName} · ${s.serviceDate} ${String(s.departure||"").split(" ").pop()}`));
+    (lastOversightData.bookings||[]).forEach(b=>{ if(b.serviceId&&!map.has(b.serviceId)) map.set(b.serviceId, `${b.busNo?`[${b.busNo}] `:""}${b.serviceName||b.serviceId} · ${b.serviceDate}`); });
+    sel.innerHTML=`<option value="">All Upcoming &amp; Recent Trips</option>`
+      + Array.from(map.entries()).map(([sid,lbl])=>`<option value="${escAttr(sid)}">${esc(lbl)}</option>`).join("");
+    if(prev&&map.has(prev)) sel.value=prev;
+  }
+
+  function renderOversightLookup(){
+    const box=$("ovLookupList");
+    if(!box) return;
+    const sidFilter=$("ovServiceFilter")?$("ovServiceFilter").value:"";
+    const q=$("ovSearch")?$("ovSearch").value.trim().toLowerCase():"";
+    const activeOnly=$("ovActiveOnly")?$("ovActiveOnly").checked:true;
+    const extOnly=$("ovExtOnly")?$("ovExtOnly").checked:false;
+    const rows=(lastOversightData.bookings||[]).filter(b=>{
+      if(sidFilter&&b.serviceId!==sidFilter) return false;
+      if(activeOnly&&b.status!=="CONFIRMED"&&b.status!=="WAITLIST") return false;
+      const isExt=b.bookingType==="EXTERNAL"||!!b.association||!!b.campusPurpose;
+      if(extOnly&&!isExt) return false;
+      if(!q) return true;
+      const hay=[b.bookingId,b.bookingRef,b.name,b.email,b.phone,b.rollNo,b.regNo,b.association,b.campusPurpose,b.serviceName,b.busNo,b.groupLabel].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    box.innerHTML=rows.length ? rows.slice(0,120).map(b=>{
+      const isExt=b.bookingType==="EXTERNAL"||!!b.association||!!b.campusPurpose;
+      const extInfo=isExt?`<br><span class="id" style="color:var(--amber)">VISITOR: ${esc(b.association||"External")}${b.campusPurpose?" · "+esc(b.campusPurpose):""}${b.regNo?" · ID: "+esc(b.regNo):""}</span>`:"";
+      const meta=[b.rollNo,b.phone,b.email].filter(Boolean).map(esc).join(" · ");
+      return `<div class="ticket-row">
+        <div>
+          <strong>${esc(b.name)}</strong> <span class="mono" style="font-size:11px">(${esc(b.bookingId)})</span>${b.busNo?` <span class="bus-tag">${esc(b.busNo)}</span>`:""}${isExt?` <span class="bus-tag purpose">EXTERNAL</span>`:""}<br>
+          <span class="id">${esc(b.serviceName||b.serviceId)} · ${esc(b.departure)} · ${esc(b.route)}</span><br>
+          <span class="id">${meta}${b.groupLabel?` · Group: ${esc(b.groupLabel)}`:""}</span>${extInfo}
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="pill ${escAttr(b.status)}">${esc(b.status)}${b.seatNo?" #"+esc(b.seatNo):(b.waitlistPosition?" #"+esc(b.waitlistPosition):"")}</span>
+        </div>
+      </div>`;
+    }).join("") : `<p class="hint">No matching passenger records found.</p>`;
+  }
+
+  function renderOversightArchive(){
+    const box=$("ovArchiveList");
+    if(!box) return;
+    const rows=lastOversightData.archives||[];
+    box.innerHTML=rows.length ? rows.map(a=>`<div class="ticket-row">
+      <div>
+        <strong>${esc(a.serviceName)} · ${esc(a.serviceDate)}</strong> <span class="bus-tag fare">${esc(a.confirmedCount)} CONFIRMED${a.waitlistCount?` · ${esc(a.waitlistCount)} WL`:""}</span><br>
+        <span class="id">${esc(a.departure)} · ${esc(a.route)} · Archived: ${esc(a.archivedAt)}</span>
+        ${a.passengerSummary?`<br><span class="id">${esc(a.passengerSummary.slice(0,220))}${a.passengerSummary.length>220?"…":""}</span>`:""}
+      </div>
+      <div><button type="button" class="mini-btn ov-arch-man" data-sid="${escAttr(a.serviceId)}">View Roster</button></div>
+    </div>`).join("") : `<p class="hint">No archived manifests yet.</p>`;
+    box.querySelectorAll(".ov-arch-man").forEach(btn=>btn.addEventListener("click",()=>openManifestModal(btn.dataset.sid)));
+  }
+
+  function renderOversightAudit(){
+    const box=$("ovAuditList");
+    if(!box) return;
+    const rows=lastOversightData.auditLogs||[];
+    box.innerHTML=rows.length ? rows.map(l=>`<div class="ticket-row">
+      <div>
+        <strong>${esc(l.action)}</strong> <span class="id mono">${esc(l.target)}</span><br>
+        <span class="id">By: ${esc(l.actor)} · ${esc(l.timestamp)}</span>
+        ${l.details?`<br><span class="id">${esc(l.details)}</span>`:""}
+      </div>
+    </div>`).join("") : `<p class="hint">No audit log entries found.</p>`;
+  }
+
+  async function loadOversightData(){
+    if(!user||!user.idToken||!account.isOversight) return;
+    try{
+      const j=await apiPost({action:"oversight_dashboard",email:user.email.toLowerCase(),idToken:user.idToken});
+      if(!j.ok) throw new Error(j.error);
+      lastOversightData=j;
+      if($("ovMeta")) $("ovMeta").textContent=j.serverTime?`Updated ${j.serverTime}`:"";
+      populateOversightServiceFilter();
+      renderOversightFleet();
+      renderOversightLookup();
+      renderOversightArchive();
+      renderOversightAudit();
+    }catch(err){
+      if($("ovFleetGrid")) $("ovFleetGrid").innerHTML=`<p class="hint" style="color:var(--red)">${esc(err.message)}</p>`;
+    }
+  }
+  if($("ovRefreshBtn")) $("ovRefreshBtn").onclick=loadOversightData;
+  if($("ovServiceFilter")) $("ovServiceFilter").addEventListener("change",renderOversightLookup);
+  if($("ovSearch")) $("ovSearch").addEventListener("input",renderOversightLookup);
+  if($("ovActiveOnly")) $("ovActiveOnly").addEventListener("change",renderOversightLookup);
+  if($("ovExtOnly")) $("ovExtOnly").addEventListener("change",renderOversightLookup);
 
   const openTermsModal = () => { if($("termsModal")) $("termsModal").classList.remove("hidden"); };
   const closeTermsModal = () => { if($("termsModal")) $("termsModal").classList.add("hidden"); };

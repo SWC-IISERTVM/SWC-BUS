@@ -620,6 +620,24 @@ section{
   margin-bottom:8px;
   text-transform:uppercase;
 }
+.ov-fleet-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:12px;
+}
+.ov-bus-card{
+  background:#fff;
+  border:2.5px solid var(--line);
+  border-radius:12px;
+  padding:12px 14px;
+  box-shadow:4px 4px 0 var(--line);
+  display:grid;
+  gap:6px;
+}
+.ov-bus-card.idle{
+  background:var(--surface-subtle);
+  opacity:.85;
+}
 
 /* Modals + Toasts */
 .modal{

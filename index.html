@@ -510,6 +510,7 @@
             <select id="admRole">
               <option value="MASTER_ADMIN">MASTER ADMIN (Full Admin + Bulk)</option>
               <option value="PRIVILEGED">PRIVILEGED (Multi-ticket only)</option>
+              <option value="OVERSIGHT">OVERSIGHT (Read-Only Safety / Dean)</option>
             </select>
           </label>
         </div>
@@ -533,6 +534,59 @@
         <button type="button" id="admRefreshBtn" class="mini-btn" style="border-color:var(--line)">Refresh</button>
       </div>
       <div id="admAccountsList" class="my-list"><p class="hint">Loading…</p></div>
+    </div>
+  </section>
+
+  <!-- safety & operations oversight desk (read-only for DoSA / Services / ASO / Admins) -->
+  <div id="oversightPerf" class="perf hidden" aria-hidden="true"></div>
+  <section id="oversightSec" class="hidden">
+    <div class="adm-section-head">
+      <div>
+        <h2 class="sec-t" style="margin:0">Safety &amp; Operations Oversight</h2>
+        <p class="hint" style="margin:4px 0 0">Read-only campus transport monitor for Dean (SA), Services &amp; Security (ASO). No booking or schedule changes can be made here.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="bus-tag">READ-ONLY</span>
+        <span id="ovMeta" class="id mono"></span>
+        <button type="button" id="ovRefreshBtn" class="mini-btn">Refresh</button>
+      </div>
+    </div>
+
+    <div class="priv-tabs" style="margin:12px 0 14px">
+      <button type="button" id="ovTabFleetBtn" class="mini-btn solid">Fleet Status (V1–V5)</button>
+      <button type="button" id="ovTabLookupBtn" class="mini-btn">Gate Lookup &amp; Visitors</button>
+      <button type="button" id="ovTabArchiveBtn" class="mini-btn">Archived Manifests</button>
+      <button type="button" id="ovTabAuditBtn" class="mini-btn">Audit Trail</button>
+    </div>
+
+    <!-- OV TAB 1: FLEET V1-V5 -->
+    <div id="ovTabFleet">
+      <div id="ovFleetGrid" class="ov-fleet-grid"><p class="hint">Loading fleet status…</p></div>
+    </div>
+
+    <!-- OV TAB 2: GATE LOOKUP & EXTERNAL VISITORS -->
+    <div id="ovTabLookup" class="hidden">
+      <div class="adm-filter-bar" style="margin-top:0">
+        <select id="ovServiceFilter" style="flex:1;min-width:180px;padding:9px 11px;border:2.5px solid var(--line);border-radius:9px;background:#fff;font-family:var(--sans);font-size:13.5px;font-weight:600">
+          <option value="">All Upcoming &amp; Recent Trips</option>
+        </select>
+        <input id="ovSearch" type="search" placeholder="Verify Booking ID, Name, Roll/Reg No, Phone, Email, Org…" />
+      </div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0">
+        <label class="check-row" style="margin:0"><input id="ovActiveOnly" type="checkbox" checked /><span>Confirmed &amp; Waitlist only</span></label>
+        <label class="check-row" style="margin:0"><input id="ovExtOnly" type="checkbox" /><span>External Guests / Visitors only</span></label>
+      </div>
+      <div id="ovLookupList" class="my-list"><p class="hint">Loading passenger records…</p></div>
+    </div>
+
+    <!-- OV TAB 3: ARCHIVED MANIFESTS -->
+    <div id="ovTabArchive" class="hidden">
+      <div id="ovArchiveList" class="my-list"><p class="hint">Loading archived trip manifests…</p></div>
+    </div>
+
+    <!-- OV TAB 4: READ-ONLY AUDIT TRAIL -->
+    <div id="ovTabAudit" class="hidden">
+      <div id="ovAuditList" class="my-list"><p class="hint">Loading admin audit log…</p></div>
     </div>
   </section>
 
