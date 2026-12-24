@@ -190,265 +190,302 @@
       <div id="admLiveList" class="my-list"><p class="hint">Loading live bookings…</p></div>
     </div>
 
-    <!-- TAB 1: MANAGE BUSES (GENERAL WEEKEND + SPECIAL & ROUND-TRIP) -->
+    <!-- TAB 1: MANAGE BUSES (ORGANIZED INTO 3 SUB-TABS) -->
     <div id="admTabBuses">
-      <form id="weekendDefaultsForm" class="admin-panel-box" style="margin-top:0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">DEFAULT WEEKEND OPENING &amp; CLOSING TIME</strong>
-          <span class="hint" style="margin:0;font-size:11px">Applies to weekend buses (you can still override individual dates below)</span>
+      <div class="adm-subtabs">
+        <button type="button" id="busSubWeekendBtn" class="mini-btn solid">Weekend Shuttles</button>
+        <button type="button" id="busSubSpecialBtn" class="mini-btn">Special / Event Buses</button>
+        <button type="button" id="busSubDefaultsBtn" class="mini-btn">Weekend Defaults</button>
+      </div>
+
+      <!-- SUB-TAB A: WEEKEND SHUTTLES -->
+      <div id="busSubWeekend">
+        <div class="adm-section-head">
+          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">UPCOMING WEEKEND SHUTTLES</strong>
+          <button type="button" id="admBusesRefreshBtn" class="mini-btn">Refresh Buses</button>
         </div>
-        <div class="two">
-          <label class="fld"><span>BOOKING OPENS (DAYS BEFORE BUS)</span>
-            <select id="defOpenDays">
-              <option value="0">Same day (0 days before)</option>
-              <option value="1">1 day before</option>
-              <option value="2">2 days before</option>
-              <option value="3">3 days before</option>
-              <option value="5">5 days before</option>
-              <option value="7">7 days before</option>
-            </select>
-          </label>
-          <label class="fld"><span>BOOKING OPENS TIME</span>
-            <input id="defOpenTime" type="time" value="17:30" required />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>BOOKING CLOSES TIME (ON BUS DAY)</span>
-            <input id="defCloseTime" type="time" value="21:00" required />
-          </label>
-          <label class="fld"><span>DEPARTURE, SEATS &amp; FARE (₹)</span>
-            <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px">
-              <input id="defDepartTime" type="time" value="21:00" required />
-              <input id="defSeats" type="number" min="1" max="200" value="32" required title="Default total seats" />
-              <input id="defFare" type="number" min="0" step="1" value="100" required title="Default ticket fare in Rs." />
+        <div id="admGeneralList" class="my-list"><p class="hint">Loading upcoming weekend buses…</p></div>
+
+        <form id="adminGenBusForm" class="admin-panel-box hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+            <strong class="mono" style="font-size:11px;letter-spacing:1.5px">EDIT WEEKEND BUS · <span id="genBusTitleDate"></span></strong>
+            <button type="button" id="genBusCancelBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Close</button>
+          </div>
+          <input type="hidden" id="genBusDate" />
+          <div class="adm-form-group">
+            <span class="adm-form-group-title">Schedule &amp; Vehicle</span>
+            <div class="two">
+              <label class="fld"><span>BUS / VEHICLE (Weekend default: V4)</span>
+                <select id="genBusNo" required>
+                  <option value="V1">V1</option>
+                  <option value="V2">V2</option>
+                  <option value="V3">V3</option>
+                  <option value="V4" selected>V4</option>
+                  <option value="V5">V5</option>
+                </select>
+              </label>
+              <label class="fld"><span>DEPARTURE TIME (24h or AM/PM)</span>
+                <input id="genBusTime" required placeholder="21:00" />
+              </label>
             </div>
-          </label>
-        </div>
-        <label class="check-row">
-          <input id="defApplyUpcoming" type="checkbox" checked />
-          <span>Update all upcoming weekend buses now with this opening &amp; closing time</span>
-        </label>
-        <div id="defMsg" class="form-msg"></div>
-        <button class="book-btn" type="submit" id="defSaveBtn">SAVE DEFAULT BOOKING WINDOW</button>
-      </form>
-
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <strong class="mono" style="font-size:11px;letter-spacing:1.5px">GENERAL WEEKEND BUSES</strong>
-        <button type="button" id="admBusesRefreshBtn" class="mini-btn">Refresh Buses</button>
-      </div>
-      <div id="admGeneralList" class="my-list"><p class="hint">Loading upcoming weekend buses…</p></div>
-
-      <form id="adminGenBusForm" class="admin-panel-box hidden">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">EDIT GENERAL BUS · <span id="genBusTitleDate"></span></strong>
-          <button type="button" id="genBusCancelBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Close</button>
-        </div>
-        <input type="hidden" id="genBusDate" />
-        <div class="two">
-          <label class="fld"><span>DEPARTURE TIME (24h or AM/PM)</span>
-            <input id="genBusTime" required placeholder="21:00" />
-          </label>
-          <label class="fld"><span>TOTAL SEATS</span>
-            <input id="genBusSeats" type="number" min="1" max="200" required />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>FROM LOCATION</span>
-            <input id="genBusFrom" required maxlength="80" />
-          </label>
-          <label class="fld"><span>TO LOCATION</span>
-            <input id="genBusTo" required maxlength="80" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>BOOKING OPENS AT</span>
-            <input id="genBusOpens" type="datetime-local" required />
-          </label>
-          <label class="fld"><span>BOOKING CLOSES AT</span>
-            <input id="genBusCloses" type="datetime-local" required />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
-            <input id="genBusFare" type="number" min="0" step="1" value="100" />
-          </label>
-          <label class="fld"><span>BUS / VEHICLE (Weekend default: V4)</span>
-            <select id="genBusNo" required>
-              <option value="V1">V1</option>
-              <option value="V2">V2</option>
-              <option value="V3">V3</option>
-              <option value="V4" selected>V4</option>
-              <option value="V5">V5</option>
-            </select>
-          </label>
-        </div>
-        <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
-          <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
-        </label>
-        <label class="check-row">
-          <input id="genBusDisabled" type="checkbox" />
-          <span>Disable this weekend bus (mark NOT OPERATING)</span>
-        </label>
-        <label class="fld"><span>DISABLE REASON (shown if disabled)</span>
-          <input id="genBusReason" maxlength="160" placeholder="e.g. Semester break / Holiday" />
-        </label>
-        <div id="genBusMsg" class="form-msg"></div>
-        <button class="book-btn" type="submit" id="genBusSaveBtn">SAVE GENERAL BUS</button>
-      </form>
-
-      <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <strong class="mono" style="font-size:11px;letter-spacing:1.5px">SPECIAL / EVENT BUSES &amp; ROUND TRIPS</strong>
-        <button type="button" id="spNewBtn" class="mini-btn" style="border-color:var(--line)">+ New Special Bus</button>
-      </div>
-      <div id="admSpecialList" class="my-list"><p class="hint">Loading special buses…</p></div>
-
-      <form id="adminSpecialBusForm" class="admin-panel-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-          <strong id="spFormHeading" class="mono" style="font-size:11px;letter-spacing:1.5px">ADD SPECIAL / EVENT BUS</strong>
-          <button type="button" id="spResetBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Clear / New</button>
-        </div>
-        <input type="hidden" id="spEditId" />
-        <div class="two">
-          <label class="fld"><span>BUS / EVENT NAME</span>
-            <input id="spName" required maxlength="80" placeholder="e.g. Airport Shuttle / Sports Fest" />
-          </label>
-          <label class="fld"><span>PURPOSE (shown on card &amp; receipt)</span>
-            <input id="spPurpose" maxlength="100" placeholder="e.g. Inter-IISER Sports / Convocation" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>SERVICE DATE</span>
-            <input id="spDate" type="date" required />
-          </label>
-          <label class="fld"><span>DEPARTURE TIME</span>
-            <input id="spTime" required placeholder="14:30 or 2:30 PM" value="09:00" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>FROM LOCATION</span>
-            <input id="spFrom" required maxlength="80" placeholder="IISER Thiruvananthapuram" />
-          </label>
-          <label class="fld"><span>TO LOCATION</span>
-            <input id="spTo" required maxlength="80" placeholder="Trivandrum Airport / Central" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>TOTAL SEATS</span>
-            <input id="spSeats" type="number" min="1" max="200" value="32" required />
-          </label>
-          <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
-            <input id="spFare" type="number" min="0" step="1" value="0" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>BOOKING OPENS AT (blank = immediate)</span>
-            <input id="spOpens" type="datetime-local" />
-          </label>
-          <label class="fld"><span>BOOKING CLOSES AT (blank = departure)</span>
-            <input id="spCloses" type="datetime-local" />
-          </label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>BUS / VEHICLE (V1–V5)</span>
-            <select id="spBusNo" required>
-              <option value="">Select Bus…</option>
-              <option value="V1">V1</option>
-              <option value="V2">V2</option>
-              <option value="V3">V3</option>
-              <option value="V4">V4 (Weekend Shuttle)</option>
-              <option value="V5">V5</option>
-            </select>
-          </label>
-          <label class="fld"><span>CUSTOM SERVICE ID (blank = auto)</span>
-            <input id="spCustomId" maxlength="64" placeholder="Auto-generated if blank" />
-          </label>
-        </div>
-        <label class="fld"><span>NOTES / PAYMENT INFO (optional)</span>
-          <input id="spNotes" maxlength="200" placeholder="e.g. Pay Rs.100 at boarding / UPI at gate" />
-        </label>
-        <label class="check-row">
-          <input id="spAllowExternal" type="checkbox" checked />
-          <span>Allow external Google / Gmail bookings (requires Association, Visit Purpose &amp; Contact)</span>
-        </label>
-        <label class="fld" id="spExternalLimitWrap"><span>EXTERNAL PARTICIPANT LIMIT (0 = no separate limit)</span>
-          <input id="spExternalLimit" type="number" min="0" max="200" value="0" placeholder="e.g. 10 (0 = up to total seats)" />
-        </label>
-        <label class="check-row">
-          <input id="spDisabled" type="checkbox" />
-          <span>Disable this special bus</span>
-        </label>
-        <label class="fld"><span>DISABLE REASON (optional)</span>
-          <input id="spReason" maxlength="160" placeholder="Shown on card if disabled" />
-        </label>
-
-        <div id="spRoundTripToggleWrap">
+            <div class="two">
+              <label class="fld"><span>FROM LOCATION</span>
+                <input id="genBusFrom" required maxlength="80" />
+              </label>
+              <label class="fld"><span>TO LOCATION</span>
+                <input id="genBusTo" required maxlength="80" />
+              </label>
+            </div>
+          </div>
+          <div class="adm-form-group">
+            <span class="adm-form-group-title">Capacity, Fare &amp; Window</span>
+            <div class="two">
+              <label class="fld"><span>TOTAL SEATS</span>
+                <input id="genBusSeats" type="number" min="1" max="200" required />
+              </label>
+              <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
+                <input id="genBusFare" type="number" min="0" step="1" value="100" />
+              </label>
+            </div>
+            <div class="two">
+              <label class="fld"><span>BOOKING OPENS AT</span>
+                <input id="genBusOpens" type="datetime-local" required />
+              </label>
+              <label class="fld"><span>BOOKING CLOSES AT</span>
+                <input id="genBusCloses" type="datetime-local" required />
+              </label>
+            </div>
+            <label class="fld"><span>NOTES / INSTRUCTIONS (optional)</span>
+              <input id="genBusNotes" maxlength="200" placeholder="e.g. Gate pickup details" />
+            </label>
+          </div>
           <label class="check-row">
-            <input id="spRoundTrip" type="checkbox" />
-            <span><strong>Round Trip:</strong> Also create paired Return Bus</span>
+            <input id="genBusDisabled" type="checkbox" />
+            <span>Disable this weekend bus (mark NOT OPERATING)</span>
           </label>
+          <label class="fld"><span>DISABLE REASON (shown if disabled)</span>
+            <input id="genBusReason" maxlength="160" placeholder="e.g. Semester break / Holiday" />
+          </label>
+          <div id="genBusMsg" class="form-msg"></div>
+          <button class="book-btn" type="submit" id="genBusSaveBtn">SAVE WEEKEND BUS</button>
+        </form>
+      </div>
+
+      <!-- SUB-TAB B: SPECIAL / EVENT BUSES & ROUND TRIPS -->
+      <div id="busSubSpecial" class="hidden">
+        <div class="adm-section-head">
+          <strong class="mono" style="font-size:11px;letter-spacing:1.5px">SPECIAL / EVENT BUSES &amp; ROUND TRIPS</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="spNewBtn" class="mini-btn solid" style="border-color:var(--line)">+ New Special Bus</button>
+          </div>
         </div>
-        <div id="spReturnBox" class="admin-panel-box hidden" style="margin-top:8px;background:#fff">
-          <strong class="mono" style="font-size:10.5px;letter-spacing:1.5px;color:var(--amber)">RETURN LEG DETAILS</strong>
-          <div class="two">
-            <label class="fld"><span>RETURN BUS NAME</span>
-              <input id="spRetName" maxlength="80" placeholder="e.g. Airport Shuttle (Return)" />
+        <div id="admSpecialList" class="my-list"><p class="hint">Loading special buses…</p></div>
+
+        <form id="adminSpecialBusForm" class="admin-panel-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+            <strong id="spFormHeading" class="mono" style="font-size:11px;letter-spacing:1.5px">ADD SPECIAL / EVENT BUS</strong>
+            <button type="button" id="spResetBtn" class="mini-btn" style="padding:4px 9px;font-size:11px;border-color:var(--line)">Clear / New</button>
+          </div>
+          <input type="hidden" id="spEditId" />
+
+          <div class="adm-form-group">
+            <span class="adm-form-group-title">1. Trip &amp; Bus Assignment (V1–V5)</span>
+            <div class="two">
+              <label class="fld"><span>BUS / EVENT NAME</span>
+                <input id="spName" required maxlength="80" placeholder="e.g. Airport Shuttle / Sports Fest" />
+              </label>
+              <label class="fld"><span>SELECT BUS / VEHICLE (V1–V5)</span>
+                <select id="spBusNo" required>
+                  <option value="">Choose Bus (V1–V5)…</option>
+                  <option value="V1">V1</option>
+                  <option value="V2">V2</option>
+                  <option value="V3">V3</option>
+                  <option value="V4">V4 (Weekend Shuttle)</option>
+                  <option value="V5">V5</option>
+                </select>
+              </label>
+            </div>
+            <div class="two">
+              <label class="fld"><span>SERVICE DATE</span>
+                <input id="spDate" type="date" required />
+              </label>
+              <label class="fld"><span>DEPARTURE TIME</span>
+                <input id="spTime" required placeholder="14:30 or 2:30 PM" value="09:00" />
+              </label>
+            </div>
+            <div class="two">
+              <label class="fld"><span>FROM LOCATION</span>
+                <input id="spFrom" required maxlength="80" placeholder="IISER Thiruvananthapuram" />
+              </label>
+              <label class="fld"><span>TO LOCATION</span>
+                <input id="spTo" required maxlength="80" placeholder="Trivandrum Airport / Central" />
+              </label>
+            </div>
+          </div>
+
+          <div class="adm-form-group">
+            <span class="adm-form-group-title">2. Seats, Fare &amp; Access</span>
+            <div class="two">
+              <label class="fld"><span>TOTAL SEATS</span>
+                <input id="spSeats" type="number" min="1" max="200" value="32" required />
+              </label>
+              <label class="fld"><span>TICKET PRICE (₹ · 0 = FREE)</span>
+                <input id="spFare" type="number" min="0" step="1" value="0" />
+              </label>
+            </div>
+            <div class="two">
+              <label class="fld"><span>PURPOSE (shown on card &amp; receipt)</span>
+                <input id="spPurpose" maxlength="100" placeholder="e.g. Inter-IISER Sports / Convocation" />
+              </label>
+              <label class="fld"><span>NOTES / PAYMENT INFO (optional)</span>
+                <input id="spNotes" maxlength="200" placeholder="e.g. Pay Rs.100 at boarding / UPI at gate" />
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="spAllowExternal" type="checkbox" checked />
+              <span>Allow external Google / Gmail bookings (requires Association, Visit Purpose &amp; Contact)</span>
             </label>
-            <label class="fld"><span>RETURN DATE</span>
-              <input id="spRetDate" type="date" />
+            <label class="fld" id="spExternalLimitWrap"><span>EXTERNAL PARTICIPANT LIMIT (0 = no separate limit)</span>
+              <input id="spExternalLimit" type="number" min="0" max="200" value="0" placeholder="e.g. 10 (0 = up to total seats)" />
             </label>
           </div>
-          <div class="two">
-            <label class="fld"><span>RETURN DEPARTURE TIME</span>
-              <input id="spRetTime" placeholder="18:00" value="18:00" />
+
+          <div class="adm-form-group">
+            <span class="adm-form-group-title">3. Booking Window &amp; Options</span>
+            <div class="two">
+              <label class="fld"><span>BOOKING OPENS AT (blank = immediate)</span>
+                <input id="spOpens" type="datetime-local" />
+              </label>
+              <label class="fld"><span>BOOKING CLOSES AT (blank = departure)</span>
+                <input id="spCloses" type="datetime-local" />
+              </label>
+            </div>
+            <div class="two">
+              <label class="fld"><span>CUSTOM SERVICE ID (blank = auto)</span>
+                <input id="spCustomId" maxlength="64" placeholder="Auto-generated if blank" />
+              </label>
+              <label class="fld"><span>DISABLE REASON (optional)</span>
+                <input id="spReason" maxlength="160" placeholder="Internal note if disabled" />
+              </label>
+            </div>
+            <label class="check-row">
+              <input id="spDisabled" type="checkbox" />
+              <span>Disable this special bus (hidden from public portal)</span>
             </label>
-            <label class="fld"><span>RETURN SEATS</span>
-              <input id="spRetSeats" type="number" min="1" max="200" value="32" />
-            </label>
+
+            <div id="spRoundTripToggleWrap">
+              <label class="check-row">
+                <input id="spRoundTrip" type="checkbox" />
+                <span><strong>Round Trip:</strong> Also create paired Return Bus</span>
+              </label>
+            </div>
+            <div id="spReturnBox" class="admin-panel-box hidden" style="margin-top:8px;background:var(--surface-subtle)">
+              <strong class="mono" style="font-size:10.5px;letter-spacing:1.5px;color:var(--amber)">RETURN LEG DETAILS</strong>
+              <div class="two">
+                <label class="fld"><span>RETURN BUS NAME</span>
+                  <input id="spRetName" maxlength="80" placeholder="e.g. Airport Shuttle (Return)" />
+                </label>
+                <label class="fld"><span>RETURN BUS / VEHICLE (V1–V5)</span>
+                  <select id="spRetBusNo">
+                    <option value="">Same as onward / Select…</option>
+                    <option value="V1">V1</option>
+                    <option value="V2">V2</option>
+                    <option value="V3">V3</option>
+                    <option value="V4">V4 (Weekend Shuttle)</option>
+                    <option value="V5">V5</option>
+                  </select>
+                </label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>RETURN DATE</span>
+                  <input id="spRetDate" type="date" />
+                </label>
+                <label class="fld"><span>RETURN DEPARTURE TIME</span>
+                  <input id="spRetTime" placeholder="18:00" value="18:00" />
+                </label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>RETURN FROM LOCATION</span>
+                  <input id="spRetFrom" maxlength="80" />
+                </label>
+                <label class="fld"><span>RETURN TO LOCATION</span>
+                  <input id="spRetTo" maxlength="80" />
+                </label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>RETURN SEATS</span>
+                  <input id="spRetSeats" type="number" min="1" max="200" value="32" />
+                </label>
+                <label class="fld"><span>RETURN FARE (₹ · 0 = FREE)</span>
+                  <input id="spRetFare" type="number" min="0" step="1" value="0" />
+                </label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>RETURN OPENS AT (blank = immediate)</span>
+                  <input id="spRetOpens" type="datetime-local" />
+                </label>
+                <label class="fld"><span>RETURN CLOSES AT (blank = departure)</span>
+                  <input id="spRetCloses" type="datetime-local" />
+                </label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>RETURN NOTES (optional)</span>
+                  <input id="spRetNotes" maxlength="200" placeholder="Optional return leg notes" />
+                </label>
+                <label class="fld"><span>RETURN EXTERNAL LIMIT (0 = same as onward)</span>
+                  <input id="spRetExternalLimit" type="number" min="0" max="200" value="0" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div id="spBusMsg" class="form-msg"></div>
+          <button class="book-btn" type="submit" id="spSaveBtn">CREATE SPECIAL BUS</button>
+        </form>
+      </div>
+
+      <!-- SUB-TAB C: DEFAULT WEEKEND SETTINGS -->
+      <div id="busSubDefaults" class="hidden">
+        <form id="weekendDefaultsForm" class="admin-panel-box" style="margin-top:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+            <strong class="mono" style="font-size:11px;letter-spacing:1.5px">DEFAULT WEEKEND OPENING &amp; CLOSING TIME</strong>
+            <span class="hint" style="margin:0;font-size:11px">Applies to weekend buses (you can still override individual dates in Weekend Shuttles)</span>
           </div>
           <div class="two">
-            <label class="fld"><span>RETURN FROM LOCATION</span>
-              <input id="spRetFrom" maxlength="80" />
-            </label>
-            <label class="fld"><span>RETURN TO LOCATION</span>
-              <input id="spRetTo" maxlength="80" />
-            </label>
-          </div>
-          <div class="two">
-            <label class="fld"><span>RETURN FARE (₹ · 0 = FREE)</span>
-              <input id="spRetFare" type="number" min="0" step="1" value="0" />
-            </label>
-            <label class="fld"><span>RETURN NOTES (optional)</span>
-              <input id="spRetNotes" maxlength="200" placeholder="Optional return leg notes" />
-            </label>
-          </div>
-          <div class="two">
-            <label class="fld"><span>RETURN OPENS AT (blank = immediate)</span>
-              <input id="spRetOpens" type="datetime-local" />
-            </label>
-            <label class="fld"><span>RETURN CLOSES AT (blank = departure)</span>
-              <input id="spRetCloses" type="datetime-local" />
-            </label>
-          </div>
-          <div class="two">
-            <label class="fld"><span>RETURN BUS / VEHICLE (V1–V5)</span>
-              <select id="spRetBusNo">
-                <option value="">Same as onward / Select…</option>
-                <option value="V1">V1</option>
-                <option value="V2">V2</option>
-                <option value="V3">V3</option>
-                <option value="V4">V4 (Weekend Shuttle)</option>
-                <option value="V5">V5</option>
+            <label class="fld"><span>BOOKING OPENS (DAYS BEFORE BUS)</span>
+              <select id="defOpenDays">
+                <option value="0">Same day (0 days before)</option>
+                <option value="1">1 day before</option>
+                <option value="2">2 days before</option>
+                <option value="3">3 days before</option>
+                <option value="5">5 days before</option>
+                <option value="7">7 days before</option>
               </select>
             </label>
-            <label class="fld"><span>RETURN EXTERNAL LIMIT (0 = same as onward)</span>
-              <input id="spRetExternalLimit" type="number" min="0" max="200" value="0" />
+            <label class="fld"><span>BOOKING OPENS TIME</span>
+              <input id="defOpenTime" type="time" value="17:30" required />
             </label>
           </div>
-        </div>
-
-        <div id="spBusMsg" class="form-msg"></div>
-        <button class="book-btn" type="submit" id="spSaveBtn">CREATE SPECIAL BUS</button>
-      </form>
+          <div class="two">
+            <label class="fld"><span>BOOKING CLOSES TIME (ON BUS DAY)</span>
+              <input id="defCloseTime" type="time" value="21:00" required />
+            </label>
+            <label class="fld"><span>DEPARTURE, SEATS &amp; FARE (₹)</span>
+              <div style="display:grid;grid-template-columns:1fr 78px 78px;gap:6px">
+                <input id="defDepartTime" type="time" value="21:00" required />
+                <input id="defSeats" type="number" min="1" max="200" value="32" required title="Default total seats" />
+                <input id="defFare" type="number" min="0" step="1" value="100" required title="Default ticket fare in Rs." />
+              </div>
+            </label>
+          </div>
+          <label class="check-row">
+            <input id="defApplyUpcoming" type="checkbox" checked />
+            <span>Update all upcoming weekend buses now with this opening &amp; closing time</span>
+          </label>
+          <div id="defMsg" class="form-msg"></div>
+          <button class="book-btn" type="submit" id="defSaveBtn">SAVE DEFAULT BOOKING WINDOW</button>
+        </form>
+      </div>
     </div>
 
     <!-- TAB 2: GROUP BOOKINGS -->

@@ -585,6 +585,41 @@ section{
   background:var(--surface-subtle);
   box-shadow:4px 4px 0 var(--line);
 }
+.adm-subtabs{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  padding:8px 10px;
+  margin-bottom:14px;
+  background:var(--surface-subtle);
+  border:2px solid var(--line);
+  border-radius:11px;
+}
+.adm-section-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin:4px 0 10px;
+}
+.adm-form-group{
+  background:#fff;
+  border:2px solid var(--line);
+  border-radius:10px;
+  padding:12px;
+  margin:10px 0;
+}
+.adm-form-group-title{
+  display:block;
+  font-family:var(--mono);
+  font-size:10.5px;
+  font-weight:700;
+  letter-spacing:1.3px;
+  color:var(--teal);
+  margin-bottom:8px;
+  text-transform:uppercase;
+}
 
 /* Modals + Toasts */
 .modal{

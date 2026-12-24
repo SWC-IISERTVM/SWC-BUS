@@ -1145,6 +1145,18 @@
   if($("admTabBookingsBtn")) $("admTabBookingsBtn").onclick=()=>setAdminTab("bookings");
   if($("admTabAccountsBtn")) $("admTabAccountsBtn").onclick=()=>setAdminTab("accounts");
 
+  function setBusSubTab(sub){
+    const map={ weekend:"busSubWeekend", special:"busSubSpecial", defaults:"busSubDefaults" };
+    const btnMap={ weekend:"busSubWeekendBtn", special:"busSubSpecialBtn", defaults:"busSubDefaultsBtn" };
+    Object.keys(map).forEach(k=>{
+      if($(map[k])) $(map[k]).classList.toggle("hidden",k!==sub);
+      if($(btnMap[k])) $(btnMap[k]).classList.toggle("solid",k===sub);
+    });
+  }
+  if($("busSubWeekendBtn")) $("busSubWeekendBtn").onclick=()=>setBusSubTab("weekend");
+  if($("busSubSpecialBtn")) $("busSubSpecialBtn").onclick=()=>setBusSubTab("special");
+  if($("busSubDefaultsBtn")) $("busSubDefaultsBtn").onclick=()=>setBusSubTab("defaults");
+
   function populateLiveServiceSelect(){
     const sel=$("admLiveService");
     if(!sel) return;
@@ -1222,6 +1234,7 @@
 
   function openGeneralBusEditor(b){
     if(!$("adminGenBusForm")) return;
+    setBusSubTab("weekend");
     $("genBusTitleDate").textContent=`${b.day}, ${b.serviceDate}`;
     $("genBusDate").value=b.baseServiceDate||b.serviceDate;
     $("genBusTime").value=b.departTime||"21:00";
@@ -1291,6 +1304,7 @@
   if($("spAllowExternal")) $("spAllowExternal").addEventListener("change", syncSpExternalLimitUI);
 
   function openSpecialBusEditor(sp){
+    setBusSubTab("special");
     resetSpecialBusForm();
     $("spEditId").value=sp.serviceId;
     $("spFormHeading").textContent=`EDIT SPECIAL BUS · ${sp.serviceId}`;
@@ -1336,7 +1350,12 @@
   }
   if($("spRoundTrip")) $("spRoundTrip").addEventListener("change",syncReturnBusDefaults);
   if($("spResetBtn")) $("spResetBtn").onclick=resetSpecialBusForm;
-  if($("spNewBtn")) $("spNewBtn").onclick=()=>{ resetSpecialBusForm(); $("spName").focus(); };
+  if($("spNewBtn")) $("spNewBtn").onclick=()=>{
+    setBusSubTab("special");
+    resetSpecialBusForm();
+    $("adminSpecialBusForm").scrollIntoView({behavior:"smooth",block:"nearest"});
+    $("spName").focus();
+  };
 
   async function toggleBusStatus(serviceId, makeDisabled){
     let reason="";
