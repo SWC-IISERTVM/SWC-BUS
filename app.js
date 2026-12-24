@@ -135,7 +135,7 @@
       const bookingLine=s.disabled?("Off"+(s.disableReason?": "+esc(s.disableReason):""))
         : s.window==="upcoming"?("Opens "+esc(s.opensAt)+" → Closes "+esc(s.closesAt))
         : s.window==="closed"?("Closed "+esc(s.closesAt))
-        : s.available>0?(`${s.waitlistCount? s.waitlistCount+" on waitlist · ":""}Closes ${timeOnly}`)
+        : s.available>0?(`${s.waitlistCount? s.waitlistCount+" on waitlist · ":""}Closes ${esc(s.closesAt)}`)
         :(`All ${s.totalSeats} filled`+(s.waitlistCount?` · ${s.waitlistCount} waiting`:" — join waitlist"));
       const isAdm=!!(user&&user.email&&account.isAdmin);
       const isExt=!!(user&&user.email&&!isIiserUser());
