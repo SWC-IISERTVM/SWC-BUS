@@ -18,6 +18,7 @@
   let lastAdminBuses = { general: [], specials: [] };
   let lastOversightData = { fleet: [], services: [], bookings: [], archives: [], auditLogs: [] };
   let ovActiveTab = "fleet";
+  let termsReadVerified = false;
   let lastModalCopyText = "";
   let lastAutoRefreshAt = 0;
   let admActiveTab = "buses";
@@ -720,11 +721,11 @@
       toast("Google sign-in required.","err");
       return;
     }
-    if($("fTermsAgree") && !$("fTermsAgree").checked){
+    if(!termsReadVerified || ($("fTermsAgree") && !$("fTermsAgree").checked)){
       msg.className="form-msg err";
-      msg.textContent="Please accept the Terms & Conditions to continue.";
+      msg.textContent="Please read to the bottom and agree to the Terms & Conditions to continue.";
       toast(msg.textContent,"err");
-      $("fTermsAgree").focus();
+      openTermsModal();
       return;
     }
     const serviceId=$("fService").value;
@@ -768,6 +769,7 @@
         if($("bulkPaste")) $("bulkPaste").value="";
         if($("bulkParseInfo")) $("bulkParseInfo").textContent="";
         if($("fTermsAgree")) $("fTermsAgree").checked=false;
+        termsReadVerified=false;
         loadServices(); loadMy();
         loadAdminData();
       }catch(err){
@@ -801,6 +803,7 @@
         });
         attendees=[{name:"",phone:"",email:"",notes:""}];
         if($("fTermsAgree")) $("fTermsAgree").checked=false;
+        termsReadVerified=false;
         loadServices(); loadMy();
         if(account.isAdmin) loadAdminData();
       }catch(err){
@@ -853,6 +856,7 @@
         if($("fRegNo")) $("fRegNo").value="";
       }
       if($("fTermsAgree")) $("fTermsAgree").checked=false;
+        termsReadVerified=false;
       loadServices(); loadMy();
       if(account.isAdmin && admActiveTab==="live") loadLiveBookings();
     }catch(err){
@@ -2052,8 +2056,40 @@
   if($("ovActiveOnly")) $("ovActiveOnly").addEventListener("change",renderOversightLookup);
   if($("ovExtOnly")) $("ovExtOnly").addEventListener("change",renderOversightLookup);
 
-  const openTermsModal = () => { if($("termsModal")) $("termsModal").classList.remove("hidden"); };
+  const syncTermsScrollLock = () => {
+    const body = $("termsBody"), btn = $("termsAgreeBtn"), hint = $("termsScrollHint");
+    if (!body || !btn) return;
+    const atBottom = (body.scrollHeight - body.clientHeight <= 8) || (body.scrollTop + body.clientHeight >= body.scrollHeight - 12);
+    btn.disabled = !atBottom;
+    if (hint) {
+      hint.innerHTML = atBottom
+        ? "Thank you for reading. Click <strong>I Have Read &amp; Agree</strong> below."
+        : "Scroll to the bottom of the Terms &amp; Conditions to enable <strong>I Have Read &amp; Agree</strong>.";
+    }
+  };
+  const openTermsModal = () => {
+    if (!$("termsModal")) return;
+    $("termsModal").classList.remove("hidden");
+    if ($("termsBody")) $("termsBody").scrollTop = 0;
+    if ($("termsAgreeBtn")) $("termsAgreeBtn").disabled = true;
+    requestAnimationFrame(syncTermsScrollLock);
+  };
   const closeTermsModal = () => { if($("termsModal")) $("termsModal").classList.add("hidden"); };
+  if($("termsBody")) $("termsBody").addEventListener("scroll", syncTermsScrollLock);
+  if($("termsAgreeBtn")) $("termsAgreeBtn").onclick = () => {
+    termsReadVerified = true;
+    if($("fTermsAgree")) $("fTermsAgree").checked = true;
+    closeTermsModal();
+  };
+  if($("fTermsAgree")) $("fTermsAgree").addEventListener("click", (e) => {
+    if (!termsReadVerified) {
+      e.preventDefault();
+      $("fTermsAgree").checked = false;
+      openTermsModal();
+      return;
+    }
+    if (!$("fTermsAgree").checked) termsReadVerified = false;
+  });
   if($("openTermsBookBtn")) $("openTermsBookBtn").onclick = openTermsModal;
   if($("openTermsFootBtn")) $("openTermsFootBtn").onclick = openTermsModal;
   if($("termsCloseBtn")) $("termsCloseBtn").onclick = closeTermsModal;

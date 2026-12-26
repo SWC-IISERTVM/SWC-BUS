@@ -670,7 +670,7 @@
     <div class="terms-notice">
       <strong>Important Notice:</strong> All shuttle timings are indicative and not guaranteed. Traffic, weather, roadblocks, vehicle availability, and unforeseen operational requirements may cause delays or schedule changes. Please allow sufficient buffer time before trains, flights, exams, or time-sensitive commitments.
     </div>
-    <div class="terms-body">
+    <div id="termsBody" class="terms-body">
       <h4>1. Services &amp; Eligibility</h4>
       <ul>
         <li>Weekend Night Shuttle bookings require a valid <code>@iisertvm.ac.in</code> Google sign-in.</li>
@@ -696,16 +696,18 @@
       <ul>
         <li>Special buses and group bookings depend on vehicle availability, external vendor coordination, and prior approval, and may carry separate fares or external guest limits.</li>
       </ul>
-      <h4>6. Role of SWC &amp; Limitations</h4>
+      <h4>6. Role of SWC &amp; External Service Provider</h4>
       <ul>
-        <li>The Student Welfare Council (SWC) coordinates scheduling and portal bookings; day-to-day vehicle operation is handled by the designated transport team and service providers.</li>
-        <li>While the Student Welfare Council (SWC) and the Institute administration always try their best to keep every trip smooth and on schedule, we cannot be held responsible for delays, route changes, or cancellations caused by circumstances beyond our reasonable control (such as traffic, weather, road closures, emergencies, or vendor disruptions).</li>
+        <li>The Student Welfare Council (SWC) only coordinates portal bookings and scheduling. The shuttle buses and drivers are provided and operated entirely by an <strong>external transport service provider</strong> (third-party vendor).</li>
+        <li>While the Student Welfare Council (SWC) and the Institute administration always try their best to keep every trip smooth and on schedule, we cannot be held responsible for delays, route changes, or vehicle/driver issues caused by circumstances beyond our reasonable control (such as traffic, weather, road closures, emergencies, or vendor disruptions).</li>
       </ul>
       <h4>7. Acceptance</h4>
       <p>By requesting, booking, or boarding through the <strong>Shuttle Service Portal</strong>, passengers confirm that they have read and agree to these Terms &amp; Conditions and accept the tentative nature of shuttle schedules.</p>
     </div>
+    <p id="termsScrollHint" class="hint" style="margin:8px 0 4px">Scroll to the bottom of the Terms &amp; Conditions to enable <strong>I Have Read &amp; Agree</strong>.</p>
     <div class="modal-actions">
-      <button type="button" id="termsCloseBtn" class="book-btn">Close</button>
+      <button type="button" id="termsAgreeBtn" class="book-btn" disabled>I Have Read &amp; Agree</button>
+      <button type="button" id="termsCloseBtn" class="mini-btn" style="border-color:var(--line)">Close</button>
     </div>
   </div>
 </div>
